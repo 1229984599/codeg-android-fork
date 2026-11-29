@@ -1,7 +1,7 @@
 name: Build Patched APK
 
-# Builds a debug-signed release APK from this fork.
-# Trigger: manual dispatch, or push to main.
+# Builds a signed release APK from this fork of codeg-android.
+# Trigger: manual dispatch, or a push touching app sources.
 on:
   workflow_dispatch:
   push:
@@ -14,12 +14,17 @@ on:
       - ".github/workflows/build-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
+
+    env:
+      # GitHub-hosted runners ship a full Android SDK here.
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
     steps:
       - name: Check out source
@@ -33,13 +38,27 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Show toolchain versions
+      - name: Ensure required SDK packages
+        run: |
+          set -euo pipefail
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          elif [ -x "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" ]; then
+            SDKM="$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager"
+          else
+            SDKM="$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)"
+          fi
+          echo "Using sdkmanager: $SDKM"
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          "$SDKM" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" >/dev/null
+          echo "--- installed ---"
+          ls "$ANDROID_HOME/platforms" || true
+          ls "$ANDROID_HOME/build-tools" || true
+
+      - name: Toolchain versions
         run: |
           java -version
           ./gradlew --version
@@ -54,33 +73,31 @@ jobs:
             -keystore "$RUNNER_TEMP/codeg-fork.jks" \
             -storepass codegfork -keypass codegfork \
             -alias codegfork -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Codeg Fork, OU=Mobile, O=Local, L=-, S=-, C=CN"
-          cat > keystore.properties <<'EOF'
-          storeFile=$RUNNER_TEMP/codeg-fork.jks
-          storePassword=codegfork
-          keyAlias=codegfork
-          keyPassword=codegfork
-          EOF
-          sed -i "s|\$RUNNER_TEMP|$RUNNER_TEMP|" keystore.properties
-          echo "--- keystore.properties ---"
+            -dname "CN=Codeg Fork, OU=Mobile, O=Local, L=X, ST=X, C=CN"
+          {
+            echo "storeFile=$RUNNER_TEMP/codeg-fork.jks"
+            echo "storePassword=codegfork"
+            echo "keyAlias=codegfork"
+            echo "keyPassword=codegfork"
+          } > keystore.properties
           cat keystore.properties
 
       - name: Build release APK
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Locate and rename APK
+      - name: Collect APK
         id: apk
         run: |
           set -euo pipefail
-          SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          SRC="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
           if [ -z "$SRC" ]; then echo "no APK produced" >&2; exit 1; fi
-          OUT="codeg-patched-${{ github.sha }}.apk"
+          OUT="codeg-patched-${GITHUB_SHA::8}.apk"
           cp "$SRC" "$OUT"
           ls -lh "$OUT"
-          echo "path=$OUT" >> "$GITHUB_OUTPUT"
           sha256sum "$OUT" | tee "$OUT.sha256"
+          echo "path=$OUT" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK artifact
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: codeg-patched-apk
@@ -89,18 +106,18 @@ jobs:
             ${{ steps.apk.outputs.path }}.sha256
           retention-days: 30
 
-      - name: Attach to a rolling release
+      - name: Publish to rolling pre-release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: fork-latest
           name: Codeg patched build
           body: |
-            Patched Codeg Android client.
+            Patched Codeg Android client (based on xintaofei/codeg-android v1.2.0).
 
-            Changes:
-            - Directory browser path bar is now editable (type any absolute path, e.g. `E:\`).
-            - Parent navigation understands Windows backslash separators.
-            - Directory load errors are surfaced.
+            Fixes:
+            - directory browser path bar is editable: type any absolute path (e.g. `E:\`);
+            - parent navigation understands Windows backslash separators;
+            - directory load errors are surfaced.
 
             Built from `${{ github.sha }}`.
           files: |

@@ -1410,6 +1410,9 @@
     <string name="clone_select_this_folder">选择此文件夹</string>
     <string name="dirbrowser_close">关闭</string>
     <string name="dirbrowser_home">主目录</string>
+    <string name="dirbrowser_up">上一级目录</string>
+    <string name="dirbrowser_go">前往</string>
+    <string name="dirbrowser_error">无法打开该目录：%1$s</string>
     <string name="branch_switch_branch">切换分支</string>
     <string name="branch_new_branch">新建分支</string>
     <string name="branch_create_branch">创建分支</string>

@@ -1432,6 +1432,9 @@
     <string name="clone_select_this_folder">Select This Folder</string>
     <string name="dirbrowser_close">Close</string>
     <string name="dirbrowser_home">Home</string>
+    <string name="dirbrowser_up">Parent directory</string>
+    <string name="dirbrowser_go">Go</string>
+    <string name="dirbrowser_error">Could not load this folder: %1$s</string>
     <string name="branch_switch_branch">Switch Branch</string>
     <string name="branch_new_branch">New branch</string>
     <string name="branch_create_branch">Create branch</string>

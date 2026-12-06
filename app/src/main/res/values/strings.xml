@@ -260,6 +260,13 @@
     <string name="settings_accent_button">Accent button</string>
     <!-- Rich blocks: Mermaid diagrams and the HTML preview (shared off-screen renderer) -->
     <string name="settings_chat_html">Render HTML in chat</string>
+    <string name="chat_find_title">Find in conversation</string>
+    <string name="chat_find_hint">Find in conversation…</string>
+    <string name="chat_find_none">No matches</string>
+    <string name="chat_find_count">%1$d/%2$d</string>
+    <string name="chat_find_prev">Previous match</string>
+    <string name="chat_find_next">Next match</string>
+    <string name="compose_clear">Clear draft</string>
     <string name="settings_text_size">Chat text size</string>
     <string name="settings_text_size_small">Small</string>
     <string name="settings_text_size_default">Default</string>

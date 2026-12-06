@@ -257,6 +257,13 @@
     <string name="settings_accent_button">强调色按钮</string>
     <!-- Rich blocks: Mermaid diagrams and the HTML preview (shared off-screen renderer) -->
     <string name="settings_chat_html">在聊天中渲染 HTML</string>
+    <string name="chat_find_title">在对话中查找</string>
+    <string name="chat_find_hint">在对话中查找…</string>
+    <string name="chat_find_none">无匹配</string>
+    <string name="chat_find_count">%1$d/%2$d</string>
+    <string name="chat_find_prev">上一处</string>
+    <string name="chat_find_next">下一处</string>
+    <string name="compose_clear">清空输入</string>
     <string name="settings_text_size">聊天文字大小</string>
     <string name="settings_text_size_small">小</string>
     <string name="settings_text_size_default">标准</string>

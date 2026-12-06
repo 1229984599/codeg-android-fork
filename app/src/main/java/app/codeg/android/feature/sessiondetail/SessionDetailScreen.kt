@@ -46,6 +46,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.PauseCircle
@@ -54,6 +57,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -128,6 +132,8 @@ import app.codeg.android.feature.sessiondetail.timeline.LocalReplyFoldActions
 import app.codeg.android.feature.sessiondetail.timeline.LocalTimelineScroll
 import app.codeg.android.feature.sessiondetail.timeline.NodeBody
 import app.codeg.android.feature.sessiondetail.timeline.NodeContent
+import app.codeg.android.feature.sessiondetail.timeline.TimelineNode
+import app.codeg.android.core.designsystem.markdown.MarkdownBlock
 import app.codeg.android.core.model.TurnRole
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import app.codeg.android.feature.sessiondetail.timeline.ReplyFoldActions
@@ -211,6 +217,10 @@ fun SessionDetailScreen(
     var showOptions by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    // In-conversation find: a small bar over the transcript; matches its own text.
+    var showFind by remember { mutableStateOf(false) }
+    var findQuery by remember { mutableStateOf("") }
+    var findPos by remember { mutableStateOf(0) }
     val context = LocalContext.current
     // Keep the screen awake while a turn runs, when the reader asked for it.
     val appSettings = LocalAppSettings.current
@@ -291,6 +301,11 @@ fun SessionDetailScreen(
         TranscriptTimeline.terminate(TranscriptTimeline.flatten(entries) { folds.isOpen(foldView, it) }.distinctBy { it.id })
     }
     val hasContent = nodes.isNotEmpty()
+    // Rows whose own text contains the find query (case-insensitive).
+    val findMatches = remember(nodes, findQuery) {
+        val q = findQuery.trim()
+        if (q.isEmpty()) emptyList() else nodes.indices.filter { nodeFindText(nodes[it]).contains(q, ignoreCase = true) }
+    }
     // What the connection knows that the transcript doesn't: the call a permission request
     // waits on, and how the answered ones went (the chips on their rows).
     val activityLive = remember(ui.pendingPermission, ui.pendingQuestion, ui.pendingPlanApproval, ui.toolApprovals, ui.delegations) {
@@ -396,6 +411,15 @@ fun SessionDetailScreen(
     // The "load older" row sits at the head of the list, so every list index the
     // screen computes from a NODE index has to step over it.
     val headerCount = if (ui.hasOlderTurns) 1 else 0
+
+    // Find: reset to the first match on a new query, and bring the current one into view.
+    LaunchedEffect(findQuery) { findPos = 0 }
+    LaunchedEffect(findMatches, findPos) {
+        if (findMatches.isEmpty()) return@LaunchedEffect
+        val i = findPos.coerceIn(0, findMatches.size - 1)
+        val target = findMatches[i] + headerCount
+        if (target in 0 until (nodes.size + headerCount)) listState.animateScrollToItem(target)
+    }
 
     // Native stick-to-bottom: auto-follow only while the bottom anchor is in view.
     val isAtBottom by remember {
@@ -617,6 +641,13 @@ fun SessionDetailScreen(
                         }
                     },
                     actions = {
+                        IconButton(onClick = { if (showFind) { showFind = false; findQuery = "" } else showFind = true }) {
+                            Icon(
+                                Icons.Rounded.Search,
+                                contentDescription = stringResource(R.string.chat_find_title),
+                                tint = if (showFind) colors.accent else colors.textPrimary,
+                            )
+                        }
                         // The agent avatar is the options button (mode / config / folder / branch),
                         // with the session's model, effort and mode beside it.
                         AgentOptionsButton(
@@ -646,6 +677,17 @@ fun SessionDetailScreen(
                         titleContentColor = colors.textPrimary,
                     ),
                 )
+                if (showFind) {
+                    SessionFindBar(
+                        query = findQuery,
+                        onQuery = { findQuery = it },
+                        matchCount = findMatches.size,
+                        position = if (findMatches.isEmpty()) 0 else findPos.coerceIn(0, findMatches.size - 1),
+                        onPrev = { if (findMatches.isNotEmpty()) findPos = (findPos - 1 + findMatches.size) % findMatches.size },
+                        onNext = { if (findMatches.isNotEmpty()) findPos = (findPos + 1) % findMatches.size },
+                        onClose = { showFind = false; findQuery = "" },
+                    )
+                }
                 // Where the web docks it: over the transcript, since it is about the session as a
                 // whole rather than the next message.
                 ui.remoteControl?.let { rc ->
@@ -1248,4 +1290,68 @@ private fun DelegationTaskFold.addCalls(entries: List<ThreadEntry>, bindings: Ma
         val rows = (entry as? ThreadEntry.Reply)?.rows ?: continue
         for (part in rows.calls) (part as? RenderPart.Tool)?.let { add(it.vm, bindings) }
     }
+}
+
+/** In-conversation find bar: a query field, a match counter, and prev/next stepping. */
+@Composable
+private fun SessionFindBar(
+    query: String,
+    onQuery: (String) -> Unit,
+    matchCount: Int,
+    position: Int,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val colors = CodegTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQuery,
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+            placeholder = { Text(stringResource(R.string.chat_find_hint), fontSize = 14.sp) },
+        )
+        Text(
+            text = if (matchCount == 0) {
+                stringResource(R.string.chat_find_none)
+            } else {
+                stringResource(R.string.chat_find_count, position + 1, matchCount)
+            },
+            fontSize = 12.sp,
+            color = colors.textSecondary,
+        )
+        IconButton(onClick = onPrev, enabled = matchCount > 0) {
+            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = stringResource(R.string.chat_find_prev), tint = colors.textSecondary)
+        }
+        IconButton(onClick = onNext, enabled = matchCount > 0) {
+            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.chat_find_next), tint = colors.textSecondary)
+        }
+        IconButton(onClick = onClose) {
+            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_dismiss), tint = colors.textSecondary)
+        }
+    }
+}
+
+/** The plain text a timeline row searches over (empty for rows with nothing to match). */
+private fun nodeFindText(node: TimelineNode): String = when (val c = node.content) {
+    is NodeContent.User -> EditResend.originalText(c.turn)
+    is NodeContent.AssistantBlock -> markdownBlockText(c.block)
+    is NodeContent.Reasoning -> c.text
+    else -> ""
+}
+
+private fun markdownBlockText(block: MarkdownBlock): String = when (block) {
+    is MarkdownBlock.Paragraph -> block.text
+    is MarkdownBlock.Heading -> block.text
+    is MarkdownBlock.BulletList -> block.items.joinToString(" ")
+    is MarkdownBlock.NumberedList -> block.items.joinToString(" ") { it.second }
+    is MarkdownBlock.Quote -> block.text
+    is MarkdownBlock.Code -> block.code
+    is MarkdownBlock.Table -> (block.header + block.rows.flatten()).joinToString(" ")
+    MarkdownBlock.Rule -> ""
 }

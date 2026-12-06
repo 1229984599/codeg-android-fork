@@ -138,6 +138,7 @@ import app.codeg.android.feature.sessiondetail.timeline.NodeBody
 import app.codeg.android.feature.sessiondetail.timeline.NodeContent
 import app.codeg.android.feature.sessiondetail.timeline.TimelineNode
 import app.codeg.android.core.designsystem.markdown.MarkdownBlock
+import app.codeg.android.core.designsystem.markdown.LocalFindQuery
 import app.codeg.android.core.model.TurnRole
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import app.codeg.android.feature.sessiondetail.timeline.ReplyFoldActions
@@ -936,6 +937,8 @@ fun SessionDetailScreen(
                     LocalMessageActions provides messageActions,
                     androidx.compose.ui.platform.LocalUriHandler provides uriHandler,
                     LocalRichBlockGrew provides richBlockGrew,
+                    // Client-only: tint find-query matches in the transcript it lands on.
+                    LocalFindQuery provides findQuery,
                 ) {
                     LazyColumn(
                         state = listState,

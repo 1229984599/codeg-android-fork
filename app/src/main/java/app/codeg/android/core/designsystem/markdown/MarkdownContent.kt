@@ -23,10 +23,23 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import app.codeg.android.core.designsystem.component.CodeBlock
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.designsystem.webrender.HtmlPreviewBlock
 import app.codeg.android.core.designsystem.webrender.MermaidBlock
+
+/**
+ * Client-only patch: the active in-conversation find query. When non-blank, matched
+ * spans of every rendered inline-markdown run are tinted, so a search highlights the
+ * text it found rather than only counting/jumping to it. Provided by
+ * `SessionDetailScreen`; blank (no tinting) everywhere else.
+ */
+val LocalFindQuery = compositionLocalOf { "" }
 
 /**
  * Block-level Markdown for assistant text — the Compose port of iOS
@@ -66,7 +79,7 @@ internal fun SingleBlockView(
     val colors = CodegTheme.colors
     when (block) {
         is MarkdownBlock.Paragraph -> Text(
-            text = rememberInlineMarkdown(block.text),
+            text = highlightedInline(block.text),
             fontSize = 14.sp,
             lineHeight = 21.sp,
             color = colors.textPrimary,
@@ -74,7 +87,7 @@ internal fun SingleBlockView(
         )
 
         is MarkdownBlock.Heading -> Text(
-            text = rememberInlineMarkdown(block.text),
+            text = highlightedInline(block.text),
             fontSize = headingSize(block.level),
             fontWeight = FontWeight.Bold,
             color = colors.textPrimary,
@@ -98,7 +111,7 @@ internal fun SingleBlockView(
                     .background(colors.accent.copy(alpha = 0.5f)),
             )
             Text(
-                text = rememberInlineMarkdown(block.text),
+                text = highlightedInline(block.text),
                 fontSize = 14.sp,
                 lineHeight = 21.sp,
                 fontStyle = FontStyle.Italic,
@@ -121,6 +134,38 @@ internal fun SingleBlockView(
     }
 }
 
+/**
+ * Inline markdown for one run, tinting any substring that matches the active find query.
+ * Falls back to the untouched run when no query is set, so this is a no-op outside search.
+ */
+@Composable
+private fun highlightedInline(raw: String): AnnotatedString {
+    val base = rememberInlineMarkdown(raw)
+    val query = LocalFindQuery.current
+    val tint = CodegTheme.colors.accent.copy(alpha = 0.30f)
+    return remember(base, query, tint) {
+        if (query.isBlank()) base else base.highlightQuery(query, tint)
+    }
+}
+
+/** Case-insensitive tint of every [query] occurrence, preserving the run's own spans. */
+private fun AnnotatedString.highlightQuery(query: String, background: Color): AnnotatedString {
+    val needle = query.trim()
+    if (needle.isEmpty()) return this
+    val haystackLower = text.lowercase()
+    val needleLower = needle.lowercase()
+    var first = haystackLower.indexOf(needleLower)
+    if (first < 0) return this
+    return buildAnnotatedString {
+        append(this@highlightQuery)
+        var i = first
+        while (i >= 0) {
+            addStyle(SpanStyle(background = background), i, i + needle.length)
+            i = haystackLower.indexOf(needleLower, i + needle.length)
+        }
+    }
+}
+
 @Composable
 private fun ListRow(marker: String, content: String) {
     val colors = CodegTheme.colors
@@ -132,7 +177,7 @@ private fun ListRow(marker: String, content: String) {
             modifier = Modifier.width(16.dp),
         )
         Text(
-            text = rememberInlineMarkdown(content),
+            text = highlightedInline(content),
             fontSize = 14.sp,
             lineHeight = 21.sp,
             color = colors.textPrimary,
@@ -169,7 +214,7 @@ private fun TableRow(cells: List<String>, isHeader: Boolean) {
     Row {
         for (cell in cells) {
             Text(
-                text = rememberInlineMarkdown(cell),
+                text = highlightedInline(cell),
                 fontSize = 12.sp,
                 fontWeight = if (isHeader) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (isHeader) colors.textPrimary else colors.textSecondary,

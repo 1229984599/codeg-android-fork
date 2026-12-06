@@ -25,7 +25,9 @@ import app.codeg.android.R
 
 /**
  * Reply text the user can select, with "Ask" in the selection's menu beside Copy and Select all
- * (U12; desktop's selection bubble). Without [onAsk] it is the text as it was, unselectable.
+ * (U12; desktop's selection bubble). Selection is never gated on Ask: where [onAsk] is null
+ * (server below 0.49, a delegated sub-session's view, no conversation to file an ask under) the
+ * text is still selectable, so it can be copied out with the platform toolbar's own Copy.
  *
  * Compose's selection hands its text out only through Copy — to the clipboard it reads from
  * [LocalClipboardManager]. So Ask arms a clipboard that takes the very next copy for the ask
@@ -35,7 +37,8 @@ import app.codeg.android.R
 @Composable
 fun AskSelectionContainer(onAsk: ((String) -> Unit)?, content: @Composable () -> Unit) {
     if (onAsk == null) {
-        content()
+        // No Ask here, but the reply is still selectable/copyable (platform toolbar).
+        SelectionContainer { content() }
         return
     }
     val view = LocalView.current

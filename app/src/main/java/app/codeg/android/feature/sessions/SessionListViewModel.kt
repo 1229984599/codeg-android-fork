@@ -238,6 +238,28 @@ class SessionListViewModel @Inject constructor(
             }
         }
     }
+
+    /**
+     * Delete [conversation] (a swipe action). Optimistic: the row leaves at once and comes back
+     * with a notice if the server refuses.
+     */
+    fun delete(conversation: ConversationSummary) {
+        val active = client ?: return
+        val previous = _ui.value.conversations
+        _ui.update { state ->
+            state.copy(conversations = state.conversations.filterNot { it.id == conversation.id })
+        }
+        viewModelScope.launch {
+            try {
+                active.deleteConversation(conversation.id)
+                repository.notifyConversationsChanged()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ui.update { it.copy(conversations = previous, notice = appContext.getString(R.string.session_delete_failed, e.displayMessage())) }
+            }
+        }
+    }
 }
 
 /** One fetch's results; the tag reads are null when they failed. */

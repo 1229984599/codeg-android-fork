@@ -1073,6 +1073,7 @@
     <string name="sessionactions_rename_session">重命名会话</string>
     <string name="sessionactions_delete_session_confirm">删除会话？</string>
     <string name="sessionactions_delete_session_message">这将永久删除该会话及其历史记录。</string>
+    <string name="session_delete_failed">无法删除会话：%1$s</string>
     <string name="sessionactions_untitled">未命名</string>
     <string name="sessionactions_detail_status">状态</string>
     <string name="sessionactions_detail_folder">文件夹</string>

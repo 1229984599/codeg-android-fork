@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -208,22 +210,39 @@ private fun UserNodeBody(turn: MessageTurn, modifier: Modifier) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .pointerInput(turn.id) { detectTapGestures(onLongPress = { menu = true }) }
-                .semantics { onLongClick(menuLabel) { menu = true; true } }
                 .clip(RoundedCornerShape(14.dp))
                 .background(colors.accent.copy(alpha = 0.12f))
                 .border(0.5.dp, colors.accent.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            for (block in turn.blocks) {
-                when (block) {
-                    is ContentBlock.Text -> if (block.text.isNotBlank()) MarkdownContent(block.text)
-                    is ContentBlock.Image -> InlineImage(block.image, null)
-                    is ContentBlock.ImageGeneration ->
-                        if (block.image != null) InlineImage(block.image, block.revisedPrompt)
-                        else if (!block.revisedPrompt.isNullOrBlank()) MarkdownContent(block.revisedPrompt)
-                    else -> {}
+            // The actions move off the long press (which now selects text) onto this ⋮.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = menuLabel,
+                    tint = colors.textTertiary,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .clickable { menu = true }
+                        .semantics { onLongClick(menuLabel) { menu = true; true } }
+                        .padding(2.dp),
+                )
+            }
+            // Freely selectable: copy any part of a sent message, not just the whole thing.
+            AskSelectionContainer(actions.onAsk) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (block in turn.blocks) {
+                        when (block) {
+                            is ContentBlock.Text -> if (block.text.isNotBlank()) MarkdownContent(block.text)
+                            is ContentBlock.Image -> InlineImage(block.image, null)
+                            is ContentBlock.ImageGeneration ->
+                                if (block.image != null) InlineImage(block.image, block.revisedPrompt)
+                                else if (!block.revisedPrompt.isNullOrBlank()) MarkdownContent(block.revisedPrompt)
+                            else -> {}
+                        }
+                    }
                 }
             }
         }

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -41,11 +43,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -109,6 +114,8 @@ fun SessionListScreen(
     var moving by remember { mutableStateOf<ConversationSummary?>(null) }
     // The conversation whose tags are being edited, and whether the tag filter is open.
     var tagging by remember { mutableStateOf<ConversationSummary?>(null) }
+    // The conversation a swipe asked to delete: confirmed before it goes.
+    var pendingDelete by remember { mutableStateOf<ConversationSummary?>(null) }
     var filtering by remember { mutableStateOf(false) }
     val filter = ui.activeFilter
     // Off the raw list, not the sections (derived off the main thread, so a frame behind).
@@ -241,6 +248,7 @@ fun SessionListScreen(
                                 moving = conv
                             },
                             onEditTags = { conv -> tagging = conv },
+                            onDeleteSession = { conv -> pendingDelete = conv },
                             branchColor = ui.branchTag.color,
                             filterBar = if (filter.isActive) ({
                                 TagFilterBar(filter, ui.tags, viewModel::setTagFilter, Modifier.padding(horizontal = 4.dp))
@@ -283,8 +291,27 @@ fun SessionListScreen(
             onDismiss = { moving = null },
         )
     }
+
+    pendingDelete?.let { conv ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.sessionactions_delete_session_confirm)) },
+            text = { Text(stringResource(R.string.sessionactions_delete_session_message)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.delete(conv); pendingDelete = null }) {
+                    Text(stringResource(R.string.common_delete), color = colors.danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
+                }
+            },
+        )
+    }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SessionList(
     sections: List<SessionSection>,
@@ -294,12 +321,14 @@ private fun SessionList(
     onTogglePin: (ConversationSummary) -> Unit,
     onMove: (ConversationSummary) -> Unit,
     onEditTags: (ConversationSummary) -> Unit,
+    onDeleteSession: (ConversationSummary) -> Unit,
     branchColor: String,
     filterBar: (@Composable () -> Unit)?,
     refreshError: String?,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
 ) {
+    val colors = CodegTheme.colors
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -345,18 +374,53 @@ private fun SessionList(
                     key = { "row-${it.conversation.id}" },
                     contentType = { "row" },
                 ) { row ->
-                    SessionRow(
-                        conversation = row.conversation,
-                        onClick = { onOpenConversation(row.conversation.id) },
-                        modifier = Modifier.animateItem(),
-                        folderName = row.folderName,
-                        onTogglePin = { onTogglePin(row.conversation) },
-                        onMove = if (row.conversation.isMovable) ({ onMove(row.conversation) }) else null,
-                        onEditTags = { onEditTags(row.conversation) },
-                        tags = row.tags,
-                        branchChip = row.branchChip,
-                        branchColor = branchColor,
+                    val dismissState = rememberSwipeToDismissBoxState(
+                        confirmValueChange = { value ->
+                            when (value) {
+                                SwipeToDismissBoxValue.StartToEnd -> onTogglePin(row.conversation)
+                                SwipeToDismissBoxValue.EndToStart -> onDeleteSession(row.conversation)
+                                else -> {}
+                            }
+                            // Never actually dismissed: the gesture fires the action and snaps back.
+                            false
+                        },
                     )
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        modifier = Modifier.animateItem(),
+                        enableDismissFromStartToEnd = true,
+                        enableDismissFromEndToStart = true,
+                        backgroundContent = {
+                            Row(
+                                Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.PushPin,
+                                    contentDescription = stringResource(R.string.session_pin),
+                                    tint = colors.accent,
+                                )
+                                Icon(
+                                    Icons.Rounded.Delete,
+                                    contentDescription = stringResource(R.string.common_delete),
+                                    tint = colors.danger,
+                                )
+                            }
+                        },
+                    ) {
+                        SessionRow(
+                            conversation = row.conversation,
+                            onClick = { onOpenConversation(row.conversation.id) },
+                            folderName = row.folderName,
+                            onTogglePin = { onTogglePin(row.conversation) },
+                            onMove = if (row.conversation.isMovable) ({ onMove(row.conversation) }) else null,
+                            onEditTags = { onEditTags(row.conversation) },
+                            tags = row.tags,
+                            branchChip = row.branchChip,
+                            branchColor = branchColor,
+                        )
+                    }
                 }
             }
         }

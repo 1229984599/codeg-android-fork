@@ -1081,6 +1081,7 @@
     <string name="sessionactions_rename_session">Rename Session</string>
     <string name="sessionactions_delete_session_confirm">Delete Session?</string>
     <string name="sessionactions_delete_session_message">This permanently removes the conversation and its history.</string>
+    <string name="session_delete_failed">Couldn\'t delete the session: %1$s</string>
     <string name="sessionactions_untitled">Untitled</string>
     <string name="sessionactions_detail_status">Status</string>
     <string name="sessionactions_detail_folder">Folder</string>

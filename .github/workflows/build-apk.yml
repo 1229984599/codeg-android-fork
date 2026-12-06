@@ -69,20 +69,20 @@ jobs:
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Generate a local signing keystore
+      - name: Restore the fork signing keystore (fixed key)
+        env:
+          KEYSTORE_B64: ${{ secrets.CODEG_KEYSTORE_B64 }}
         run: |
           set -euo pipefail
-          keytool -genkeypair -v \
-            -keystore "$RUNNER_TEMP/codeg-fork.jks" \
-            -storepass codegfork -keypass codegfork \
-            -alias codegfork -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Codeg Fork, OU=Mobile, O=Local, L=X, ST=X, C=CN"
+          : "${KEYSTORE_B64:?secret CODEG_KEYSTORE_B64 is not set}"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/codeg-fork.jks"
           {
             echo "storeFile=$RUNNER_TEMP/codeg-fork.jks"
-            echo "storePassword=codegfork"
-            echo "keyAlias=codegfork"
-            echo "keyPassword=codegfork"
+            echo "storePassword=${{ secrets.CODEG_KEYSTORE_PASS }}"
+            echo "keyAlias=${{ secrets.CODEG_KEY_ALIAS }}"
+            echo "keyPassword=${{ secrets.CODEG_KEY_PASS }}"
           } > keystore.properties
+          echo "--- keystore.properties ---"
           cat keystore.properties
 
       - name: Build release APK

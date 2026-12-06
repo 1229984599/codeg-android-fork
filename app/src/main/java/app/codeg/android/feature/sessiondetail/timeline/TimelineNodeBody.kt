@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.AddTask
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -117,13 +118,17 @@ val LocalForkControl = staticCompositionLocalOf { ForkControl(onFork = null, bus
  * `rewind_supported`, a sub-session's view — and then the menu has no edit at all; [editable]
  * names the user turns that offer one ([EditResend.editableTurns]); [editBlocked] is why the
  * edit can't go out right now, said on tap. [onAsk] (null: no Ask here) opens an ask about the
- * text it is handed.
+ * text it is handed. [onRefill] is the client-only "fill the composer": it drops the message's
+ * text straight into the input box so it can be reused without retyping — it never needs the
+ * server, so it is offered even where [onEdit] is not (an older server, a delegated sub-session).
  */
 data class MessageActions(
     val editable: Map<String, EditEligibility> = emptyMap(),
     val onEdit: ((MessageTurn) -> Unit)? = null,
     val editBlocked: Int? = null,
     val onAsk: ((String) -> Unit)? = null,
+    /** Put the message's text into the composer (null: no composer to fill). */
+    val onRefill: ((String) -> Unit)? = null,
     val onNotice: (Int) -> Unit = {},
     /** Make a to-do from the text it is handed (null: no board on this server). */
     val onCreateTask: ((String) -> Unit)? = null,
@@ -227,6 +232,14 @@ private fun UserNodeBody(turn: MessageTurn, modifier: Modifier) {
                 text = { Text(stringResource(R.string.timeline_copy)) },
                 leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                 onClick = { menu = false; clipboard.setText(AnnotatedString(text)) },
+            )
+            // Fill the message back into the composer. Offered on its own — never gated on the
+            // server-side edit — so any sent message can be reused as the next prompt.
+            val onRefill = actions.onRefill
+            if (onRefill != null && text.isNotEmpty()) DropdownMenuItem(
+                text = { Text(stringResource(R.string.message_refill_composer)) },
+                leadingIcon = { Icon(Icons.Rounded.ContentPaste, contentDescription = null) },
+                onClick = { menu = false; onRefill(text) },
             )
             val onEdit = actions.onEdit
             if (onEdit != null && eligibility != null) DropdownMenuItem(

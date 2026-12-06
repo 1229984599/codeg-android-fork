@@ -330,6 +330,13 @@ fun SessionDetailScreen(
             onEdit = if (canEditHere) ({ turn -> viewModel.openEdit(turn.id) }) else null,
             editBlocked = editBlocked,
             onAsk = onAsk,
+            // Fill a sent message back into the composer (client-only): append when something is
+            // already being written, so a fresh draft is never clobbered. Its text left in wire
+            // form, so its mention links read as tokens again.
+            onRefill = { text ->
+                val restored = viewModel.composer.restore(text)
+                draft = if (draft.isBlank()) restored else draft.trimEnd() + "\n" + restored
+            },
             onNotice = viewModel::showNotice,
             onCreateTask = if (canCreateTasks) viewModel::createTaskFrom else null,
         )

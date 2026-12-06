@@ -19,6 +19,8 @@ import app.codeg.android.core.data.ConnectionIdentity
 import app.codeg.android.core.data.ServerCapabilities
 import app.codeg.android.core.data.ServerRepository
 import app.codeg.android.core.datastore.SelectorPrefs
+import app.codeg.android.core.datastore.Bookmark
+import app.codeg.android.core.datastore.BookmarksStore
 import app.codeg.android.core.datastore.SelectorPrefsStore
 import app.codeg.android.core.datastore.ServerProfile
 import app.codeg.android.core.model.AcpEvent
@@ -157,6 +159,7 @@ class SessionDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     @ApplicationContext private val appContext: Context,
     private val workTasks: WorkTaskRepository,
+    private val bookmarksStore: BookmarksStore,
 ) : ViewModel() {
 
     /** "Create a to-do from this message": the board's editor, over the conversation. */
@@ -166,6 +169,20 @@ class SessionDetailViewModel @Inject constructor(
     val taskFolders: StateFlow<List<FolderDetail>> = workTasks.state
         .map { projectFolders(it.folders) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Messages the user starred (client-only), across conversations; the screen filters by id. */
+    val bookmarks: StateFlow<List<Bookmark>> = bookmarksStore.bookmarks
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Star/unstar [turnId] in this conversation, remembering [snippet] to show in the list. */
+    fun toggleBookmark(turnId: String, snippet: String) {
+        val id = conversationId ?: return
+        viewModelScope.launch {
+            bookmarksStore.toggle(
+                Bookmark(conversationId = id, turnId = turnId, snippet = snippet.trim().take(240), at = System.currentTimeMillis()),
+            )
+        }
+    }
 
     /** The server's capabilities as they change (what the screen re-reads [canCreateTasks] on). */
     val capabilitiesFlow get() = capabilities.current

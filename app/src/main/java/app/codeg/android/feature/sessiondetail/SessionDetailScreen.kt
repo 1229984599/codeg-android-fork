@@ -44,6 +44,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -54,6 +56,7 @@ import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -114,6 +117,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.codeg.android.R
+import app.codeg.android.core.datastore.Bookmark
 import app.codeg.android.core.datastore.LocalAppSettings
 import app.codeg.android.core.designsystem.markdown.LocalRichBlockGrew
 import app.codeg.android.core.data.BlockingPrompts
@@ -221,6 +225,7 @@ fun SessionDetailScreen(
     var showFind by remember { mutableStateOf(false) }
     var findQuery by remember { mutableStateOf("") }
     var findPos by remember { mutableStateOf(0) }
+    var showBookmarks by remember { mutableStateOf(false) }
     val context = LocalContext.current
     // Keep the screen awake while a turn runs, when the reader asked for it.
     val appSettings = LocalAppSettings.current
@@ -349,7 +354,13 @@ fun SessionDetailScreen(
     // A to-do from a message (desktop "Create task from message"), on a server whose board is up.
     val caps by viewModel.capabilitiesFlow.collectAsStateWithLifecycle()
     val canCreateTasks = remember(caps) { viewModel.canCreateTasks() }
-    val messageActions = remember(editable, canEditHere, editBlocked, askSummary, canCreateTasks) {
+    // Starred messages of this conversation (client-only; never sent to the server).
+    val allBookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val conversationBookmarks = remember(allBookmarks, ui.summary?.id) {
+        allBookmarks.filter { it.conversationId == ui.summary?.id }
+    }
+    val bookmarkedIds = remember(conversationBookmarks) { conversationBookmarks.map { it.turnId }.toSet() }
+    val messageActions = remember(editable, canEditHere, editBlocked, askSummary, canCreateTasks, bookmarkedIds) {
         MessageActions(
             editable = editable,
             onEdit = if (canEditHere) ({ turn -> viewModel.openEdit(turn.id) }) else null,
@@ -364,6 +375,8 @@ fun SessionDetailScreen(
             },
             onNotice = viewModel::showNotice,
             onCreateTask = if (canCreateTasks) viewModel::createTaskFrom else null,
+            bookmarkedTurnIds = bookmarkedIds,
+            onToggleBookmark = viewModel::toggleBookmark,
         )
     }
     val taskFolders by viewModel.taskFolders.collectAsStateWithLifecycle()
@@ -641,6 +654,15 @@ fun SessionDetailScreen(
                         }
                     },
                     actions = {
+                        if (ui.summary != null) {
+                            IconButton(onClick = { showBookmarks = true }) {
+                                Icon(
+                                    if (bookmarkedIds.isEmpty()) Icons.Rounded.BookmarkBorder else Icons.Rounded.Bookmark,
+                                    contentDescription = stringResource(R.string.bookmarks_title),
+                                    tint = if (bookmarkedIds.isEmpty()) colors.textPrimary else colors.accent,
+                                )
+                            }
+                        }
                         IconButton(onClick = { if (showFind) { showFind = false; findQuery = "" } else showFind = true }) {
                             Icon(
                                 Icons.Rounded.Search,
@@ -686,6 +708,13 @@ fun SessionDetailScreen(
                         onPrev = { if (findMatches.isNotEmpty()) findPos = (findPos - 1 + findMatches.size) % findMatches.size },
                         onNext = { if (findMatches.isNotEmpty()) findPos = (findPos + 1) % findMatches.size },
                         onClose = { showFind = false; findQuery = "" },
+                    )
+                }
+                if (showBookmarks) {
+                    BookmarksDialog(
+                        bookmarks = conversationBookmarks,
+                        onJump = { turnId -> showBookmarks = false; scrollToId(turnId) },
+                        onDismiss = { showBookmarks = false },
                     )
                 }
                 // Where the web docks it: over the transcript, since it is about the session as a
@@ -1354,4 +1383,49 @@ private fun markdownBlockText(block: MarkdownBlock): String = when (block) {
     is MarkdownBlock.Code -> block.code
     is MarkdownBlock.Table -> (block.header + block.rows.flatten()).joinToString(" ")
     MarkdownBlock.Rule -> ""
+}
+
+/** A dialog listing this conversation's bookmarked messages; tapping one jumps to its turn. */
+@Composable
+private fun BookmarksDialog(
+    bookmarks: List<Bookmark>,
+    onJump: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = CodegTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.bookmarks_title)) },
+        text = {
+            if (bookmarks.isEmpty()) {
+                Text(stringResource(R.string.bookmarks_empty), color = colors.textSecondary)
+            } else {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    bookmarks.forEach { bm ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onJump(bm.turnId) }
+                                .padding(8.dp),
+                        ) {
+                            Text(
+                                text = bm.snippet.ifBlank { "…" },
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                fontSize = 13.sp,
+                                color = colors.textPrimary,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_dismiss)) }
+        },
+    )
 }

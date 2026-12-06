@@ -1778,6 +1778,10 @@
     </plurals>
     <string name="message_menu_label">Message actions</string>
     <string name="message_refill_composer">Fill composer</string>
+    <string name="message_bookmark">Bookmark</string>
+    <string name="message_unbookmark">Remove bookmark</string>
+    <string name="bookmarks_title">Bookmarked</string>
+    <string name="bookmarks_empty">No bookmarked messages in this conversation</string>
     <string name="ask_about_this">Ask about this</string>
     <string name="ask_action">Ask</string>
     <string name="awaiting_permission">Needs your permission</string>

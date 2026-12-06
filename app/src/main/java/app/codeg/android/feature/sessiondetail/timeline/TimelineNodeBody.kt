@@ -39,6 +39,8 @@ import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.AddTask
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -131,6 +133,10 @@ data class MessageActions(
     val onAsk: ((String) -> Unit)? = null,
     /** Put the message's text into the composer (null: no composer to fill). */
     val onRefill: ((String) -> Unit)? = null,
+    /** Turn ids already starred in this conversation (drawn as a filled bookmark). */
+    val bookmarkedTurnIds: Set<String> = emptySet(),
+    /** Star/unstar a message by (turnId, snippet); null where bookmarks aren't available. */
+    val onToggleBookmark: ((String, String) -> Unit)? = null,
     val onNotice: (Int) -> Unit = {},
     /** Make a to-do from the text it is handed (null: no board on this server). */
     val onCreateTask: ((String) -> Unit)? = null,
@@ -260,6 +266,20 @@ private fun UserNodeBody(turn: MessageTurn, modifier: Modifier) {
                 leadingIcon = { Icon(Icons.Rounded.ContentPaste, contentDescription = null) },
                 onClick = { menu = false; onRefill(text) },
             )
+            val onToggleBookmark = actions.onToggleBookmark
+            if (onToggleBookmark != null && text.isNotEmpty()) {
+                val starred = turn.id in actions.bookmarkedTurnIds
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (starred) R.string.message_unbookmark else R.string.message_bookmark)) },
+                    leadingIcon = {
+                        Icon(
+                            if (starred) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = { menu = false; onToggleBookmark(turn.id, text) },
+                )
+            }
             val onEdit = actions.onEdit
             if (onEdit != null && eligibility != null) DropdownMenuItem(
                 text = { Text(stringResource(R.string.edit_message)) },
@@ -329,6 +349,20 @@ private fun TurnFooter(footer: NodeContent.Footer, agent: AgentType, modifier: M
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (copyText.isNotEmpty()) CopyButton(copyText)
+        val onToggleBookmark = LocalMessageActions.current.onToggleBookmark
+        if (onToggleBookmark != null && copyText.isNotEmpty()) {
+            val starred = turn.id in LocalMessageActions.current.bookmarkedTurnIds
+            Row(
+                Modifier.clip(RoundedCornerShape(6.dp)).clickable { onToggleBookmark(turn.id, copyText) }.padding(4.dp),
+            ) {
+                Icon(
+                    if (starred) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                    contentDescription = stringResource(if (starred) R.string.message_unbookmark else R.string.message_bookmark),
+                    tint = if (starred) colors.accent else colors.textTertiary,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+        }
         val onAsk = LocalMessageActions.current.onAsk
         if (onAsk != null && copyText.isNotEmpty()) AskButton { onAsk(copyText) }
         val onCreateTask = LocalMessageActions.current.onCreateTask

@@ -257,6 +257,14 @@
     <string name="settings_accent_button">强调色按钮</string>
     <!-- Rich blocks: Mermaid diagrams and the HTML preview (shared off-screen renderer) -->
     <string name="settings_chat_html">在聊天中渲染 HTML</string>
+    <string name="settings_text_size">聊天文字大小</string>
+    <string name="settings_text_size_small">小</string>
+    <string name="settings_text_size_default">标准</string>
+    <string name="settings_text_size_large">大</string>
+    <string name="settings_code_wrap">代码自动换行</string>
+    <string name="settings_code_wrap_caption">长代码行自动折行，不再左右滚动</string>
+    <string name="settings_keep_screen_on">运行中保持屏幕常亮</string>
+    <string name="settings_keep_screen_on_caption">助手回复期间屏幕不熄灭</string>
     <string name="settings_chat_html_caption">把回复里已闭合的 ```html 代码块显示为页面。脚本和网络请求始终关闭。仅在本机生效。</string>
     <string name="rich_mermaid_rendering">正在渲染图表…</string>
     <string name="rich_mermaid_error">Mermaid 错误：%1$s</string>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,6 +99,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -108,6 +110,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.codeg.android.R
+import app.codeg.android.core.datastore.LocalAppSettings
 import app.codeg.android.core.designsystem.markdown.LocalRichBlockGrew
 import app.codeg.android.core.data.BlockingPrompts
 import app.codeg.android.core.designsystem.component.AwaitingColor
@@ -209,6 +212,13 @@ fun SessionDetailScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    // Keep the screen awake while a turn runs, when the reader asked for it.
+    val appSettings = LocalAppSettings.current
+    val rootView = LocalView.current
+    DisposableEffect(rootView, ui.isInFlight, appSettings.keepScreenOn) {
+        rootView.keepScreenOn = ui.isInFlight && appSettings.keepScreenOn
+        onDispose { rootView.keepScreenOn = false }
+    }
 
     // A failed send returns the user's typed text to the composer so it isn't lost — but only
     // when the composer is empty, so it never clobbers a fresh draft typed during the send.

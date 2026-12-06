@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.codeg.android.R
+import app.codeg.android.core.datastore.TextSizeMode
 import app.codeg.android.core.designsystem.component.CodegSegmented
 import app.codeg.android.core.designsystem.component.SettingsIconBadge
 import app.codeg.android.core.designsystem.theme.AccentPalette
@@ -233,6 +234,28 @@ private fun AppearanceSettings(viewModel: SettingsViewModel) {
                 modifier = Modifier.clickable { viewModel.setChatHtmlRendering(!settings.chatHtmlRendering) },
             )
         }
+        // Chat text size (client-only reading preference): scales the app's font.
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.bgElevated.copy(alpha = 0.6f)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.settings_text_size), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+            val sizes = TextSizeMode.entries
+            CodegSegmented(
+                options = sizes.map { stringResource(textSizeLabel(it)) },
+                selectedIndex = sizes.indexOf(settings.textSize),
+                onSelect = { viewModel.setTextSize(sizes[it]) },
+            )
+        }
+        ToggleCard(
+            title = stringResource(R.string.settings_code_wrap),
+            caption = stringResource(R.string.settings_code_wrap_caption),
+            checked = settings.codeWrap,
+            onToggle = viewModel::setCodeWrap,
+        )
+        ToggleCard(
+            title = stringResource(R.string.settings_keep_screen_on),
+            caption = stringResource(R.string.settings_keep_screen_on_caption),
+            checked = settings.keepScreenOn,
+            onToggle = viewModel::setKeepScreenOn,
+        )
         // Live preview.
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.bgElevated.copy(alpha = 0.6f)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.settings_preview), fontSize = 13.sp, color = colors.textTertiary)
@@ -278,6 +301,42 @@ private fun AboutScreen(viewModel: SettingsViewModel) {
             fontSize = 13.sp, color = colors.textTertiary, modifier = Modifier.padding(top = 8.dp),
         )
     }
+}
+
+@Composable
+private fun ToggleCard(
+    title: String,
+    caption: String,
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    val colors = CodegTheme.colors
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.bgElevated.copy(alpha = 0.6f))) {
+        ListItem(
+            headlineContent = { Text(title) },
+            supportingContent = { Text(caption) },
+            trailingContent = {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = onToggle,
+                    colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+                )
+            },
+            colors = ListItemDefaults.colors(
+                containerColor = Color.Transparent,
+                headlineColor = colors.textPrimary,
+                supportingColor = colors.textTertiary,
+            ),
+            modifier = Modifier.clickable { onToggle(!checked) },
+        )
+    }
+}
+
+@StringRes
+private fun textSizeLabel(mode: TextSizeMode): Int = when (mode) {
+    TextSizeMode.SMALL -> R.string.settings_text_size_small
+    TextSizeMode.DEFAULT -> R.string.settings_text_size_default
+    TextSizeMode.LARGE -> R.string.settings_text_size_large
 }
 
 @Composable

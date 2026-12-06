@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.codeg.android.R
+import app.codeg.android.core.datastore.LocalAppSettings
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import kotlinx.coroutines.delay
 
@@ -56,6 +57,7 @@ fun CodeBlock(
     collapseAfter: Int = 20,
 ) {
     val colors = CodegTheme.colors
+    val wrap = LocalAppSettings.current.codeWrap
     val lines = remember(code) { code.split("\n") }
     val collapsible = lines.size > collapseAfter
     var expanded by remember(code) { mutableStateOf(false) }
@@ -88,7 +90,8 @@ fun CodeBlock(
         Row(
             Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+                // Wrap mode folds a long line onto the next instead of scrolling sideways.
+                .then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
             Text(

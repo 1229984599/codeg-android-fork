@@ -260,6 +260,14 @@
     <string name="settings_accent_button">Accent button</string>
     <!-- Rich blocks: Mermaid diagrams and the HTML preview (shared off-screen renderer) -->
     <string name="settings_chat_html">Render HTML in chat</string>
+    <string name="settings_text_size">Chat text size</string>
+    <string name="settings_text_size_small">Small</string>
+    <string name="settings_text_size_default">Default</string>
+    <string name="settings_text_size_large">Large</string>
+    <string name="settings_code_wrap">Wrap code lines</string>
+    <string name="settings_code_wrap_caption">Long code lines wrap instead of scrolling sideways</string>
+    <string name="settings_keep_screen_on">Keep screen on while running</string>
+    <string name="settings_keep_screen_on_caption">The screen stays awake while the agent is replying</string>
     <string name="settings_chat_html_caption">Shows a closed ```html block in a reply as a page. Scripts and network loads stay off. Only on this device.</string>
     <string name="rich_mermaid_rendering">Rendering diagram…</string>
     <string name="rich_mermaid_error">Mermaid error: %1$s</string>

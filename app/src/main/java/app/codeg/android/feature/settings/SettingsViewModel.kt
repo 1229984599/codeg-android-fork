@@ -7,6 +7,7 @@ import app.codeg.android.core.data.ServerRepository
 import app.codeg.android.core.data.VersionStatus
 import app.codeg.android.core.datastore.AppSettings
 import app.codeg.android.core.datastore.AppSettingsStore
+import app.codeg.android.core.datastore.TextSizeMode
 import app.codeg.android.core.datastore.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,6 +46,9 @@ class SettingsViewModel @Inject constructor(
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { appSettingsStore.setThemeMode(mode) }
     fun setAccent(accentId: String) = viewModelScope.launch { appSettingsStore.setAccent(accentId) }
     fun setChatHtmlRendering(enabled: Boolean) = viewModelScope.launch { appSettingsStore.setChatHtmlRendering(enabled) }
+    fun setTextSize(mode: TextSizeMode) = viewModelScope.launch { appSettingsStore.setTextSize(mode) }
+    fun setCodeWrap(enabled: Boolean) = viewModelScope.launch { appSettingsStore.setCodeWrap(enabled) }
+    fun setKeepScreenOn(enabled: Boolean) = viewModelScope.launch { appSettingsStore.setKeepScreenOn(enabled) }
 }
 
 data class AboutInfo(

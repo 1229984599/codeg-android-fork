@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -16,6 +18,7 @@ import androidx.navigation.compose.rememberNavController
 import app.codeg.android.core.designsystem.CodegBackground
 import app.codeg.android.core.designsystem.markdown.LocalChatHtmlRendering
 import app.codeg.android.core.designsystem.theme.CodegTheme
+import app.codeg.android.core.datastore.LocalAppSettings
 import app.codeg.android.feature.main.MainShell
 import app.codeg.android.feature.onboarding.OnboardingScreen
 import app.codeg.android.feature.server.ServerEditorScreen
@@ -31,9 +34,15 @@ import app.codeg.android.feature.server.ServerEditorScreen
 @Composable
 fun CodegApp(appViewModel: AppViewModel = hiltViewModel()) {
     val settings by appViewModel.settings.collectAsStateWithLifecycle()
+    val density = LocalDensity.current
 
     CodegTheme(themeMode = settings.themeMode, accentId = settings.accentId) {
-        CompositionLocalProvider(LocalChatHtmlRendering provides settings.chatHtmlRendering) {
+        CompositionLocalProvider(
+            LocalChatHtmlRendering provides settings.chatHtmlRendering,
+            LocalAppSettings provides settings,
+            // Reading preference: a text-size factor on top of the system font scale.
+            LocalDensity provides Density(density.density, density.fontScale * settings.textSize.scale),
+        ) {
             CodegBackground {
                 val servers by appViewModel.servers.collectAsStateWithLifecycle()
                 when (val list = servers) {

@@ -217,14 +217,15 @@ fun SessionDetailScreen(
         onStopOrDispose { viewModel.setScreenVisible(false) }
     }
     val colors = CodegTheme.colors
-    var draft by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
     var showInsert by remember { mutableStateOf(false) }
     var showOptions by remember { mutableStateOf(false) }
+    var showFullComposer by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     // In-conversation find: a small bar over the transcript; matches its own text.
-    var showFind by remember { mutableStateOf(false) }
-    var findQuery by remember { mutableStateOf("") }
+    var showFind by rememberSaveable { mutableStateOf(viewModel.initialFind != null) }
+    var findQuery by rememberSaveable { mutableStateOf(viewModel.initialFind.orEmpty()) }
     var findPos by remember { mutableStateOf(0) }
     var showBookmarks by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -246,6 +247,24 @@ fun SessionDetailScreen(
         }
     }
 
+    // The draft this conversation last held (client-only, persisted). Restore it only into an
+    // empty composer, then keep the store in step with every keystroke; flush on the way out so
+    // backing out inside the debounce window never loses the last edit.
+    val savedDraft by viewModel.savedDraft.collectAsStateWithLifecycle()
+    var draftRestored by remember { mutableStateOf(false) }
+    LaunchedEffect(savedDraft) {
+        val saved = savedDraft ?: return@LaunchedEffect
+        if (!draftRestored) {
+            if (draft.isEmpty() && saved.isNotEmpty()) draft = viewModel.composer.restore(saved)
+            draftRestored = true
+        }
+    }
+    LaunchedEffect(draft, draftRestored) {
+        if (draftRestored) viewModel.onDraftChanged(draft)
+    }
+    val latestDraft = rememberUpdatedState(draft)
+    DisposableEffect(Unit) { onDispose { viewModel.flushDraft(latestDraft.value) } }
+
     if (showOptions) AgentOptionsSheet(
         viewModel = viewModel,
         onOpenSession = onOpenSession,
@@ -254,6 +273,17 @@ fun SessionDetailScreen(
     val pickImages = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(AttachmentPrep.MAX_COUNT),
     ) { uris -> if (uris.isNotEmpty()) viewModel.addAttachments(uris, context.contentResolver) }
+
+    if (showFullComposer) FullScreenComposerDialog(
+        text = draft,
+        onTextChange = { draft = it },
+        onSend = {
+            viewModel.send(viewModel.composer.encode(draft))
+            draft = ""
+        },
+        onDismiss = { showFullComposer = false },
+        canSend = draft.isNotBlank() || ui.attachments.isNotEmpty(),
+    )
 
     if (showInsert) {
         ComposeInsertSheet(
@@ -870,6 +900,7 @@ fun SessionDetailScreen(
                         draft = ""
                     }) else null,
                     onAttach = { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onExpand = { showFullComposer = true },
                     canSendOverride = ui.attachments.isNotEmpty(),
                     onSendNote = if (ui.supportsNotes && noteChannelLive) {
                         {

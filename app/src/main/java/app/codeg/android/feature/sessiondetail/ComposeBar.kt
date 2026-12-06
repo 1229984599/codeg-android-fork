@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
@@ -97,6 +98,8 @@ fun ComposeBar(
     modifier: Modifier = Modifier,
     onPlus: (() -> Unit)? = null,
     onAttach: (() -> Unit)? = null,
+    /** Open the long-draft editor: the field is capped at six lines, so a long prompt needs room. */
+    onExpand: (() -> Unit)? = null,
     canSendOverride: Boolean = false,
     /** Send the draft to the running agent as a steering note. Null when this session
      *  can't take one, or when no turn is running — the affordance is absent, not disabled. */
@@ -265,6 +268,22 @@ fun ComposeBar(
                             }
                         },
                 )
+            }
+            // A long draft gets the whole screen: this field stops at six lines.
+            if (onExpand != null && text.length >= 80) {
+                FilledTonalIconButton(
+                    onClick = onExpand,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = colors.textPrimary.copy(alpha = 0.06f),
+                        contentColor = colors.textSecondary,
+                    ),
+                ) {
+                    Icon(
+                        Icons.Rounded.OpenInFull,
+                        contentDescription = stringResource(R.string.compose_expand),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             // Clear the draft in one tap, while there is something to clear and nothing sending.
             if (text.isNotEmpty() && !isInFlight && onSendNote == null) {

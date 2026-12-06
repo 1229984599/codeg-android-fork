@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.codeg.android.R
 import app.codeg.android.core.datastore.LocalAppSettings
+import app.codeg.android.core.designsystem.markdown.LocalFindQuery
+import app.codeg.android.core.designsystem.markdown.highlightQuery
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import kotlinx.coroutines.delay
 
@@ -94,13 +97,23 @@ fun CodeBlock(
                 .then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
-            Text(
-                text = shown,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
-                color = colors.textPrimary,
-            )
+            // Selectable, so a few lines can be copied without taking the whole block; the
+            // in-conversation find query tints its hits here too (block text is matched).
+            val findQuery = LocalFindQuery.current
+            val tint = colors.accent.copy(alpha = 0.30f)
+            val body = remember(shown, findQuery, tint) {
+                val base = AnnotatedString(shown)
+                if (findQuery.isBlank()) base else base.highlightQuery(findQuery, tint)
+            }
+            SelectionContainer {
+                Text(
+                    text = body,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    color = colors.textPrimary,
+                )
+            }
         }
         if (collapsible) {
             Text(

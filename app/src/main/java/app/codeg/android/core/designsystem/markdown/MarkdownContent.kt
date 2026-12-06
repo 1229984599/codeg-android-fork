@@ -149,7 +149,7 @@ private fun highlightedInline(raw: String): AnnotatedString {
 }
 
 /** Case-insensitive tint of every [query] occurrence, preserving the run's own spans. */
-private fun AnnotatedString.highlightQuery(query: String, background: Color): AnnotatedString {
+internal fun AnnotatedString.highlightQuery(query: String, background: Color): AnnotatedString {
     val needle = query.trim()
     if (needle.isEmpty()) return this
     val haystackLower = text.lowercase()

@@ -52,7 +52,7 @@ import app.codeg.android.feature.sessions.SessionRow
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
-    onOpenConversation: (Int) -> Unit,
+    onOpenConversation: (Int, String?) -> Unit,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -132,7 +132,7 @@ fun SearchScreen(
                         }
                     else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
                         items(ui.results, key = { it.id }) { c ->
-                            SessionRow(c, onClick = { viewModel.submit(); onOpenConversation(c.id) }, modifier = Modifier.animateItem(), folderName = ui.folderNames[c.folderId])
+                            SessionRow(c, onClick = { viewModel.submit(); onOpenConversation(c.id, query.trim().ifBlank { null }) }, modifier = Modifier.animateItem(), folderName = ui.folderNames[c.folderId])
                         }
                     }
                 }

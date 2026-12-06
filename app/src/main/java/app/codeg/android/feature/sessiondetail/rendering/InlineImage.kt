@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -11,7 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -34,6 +38,7 @@ fun InlineImage(image: ImageData, caption: String?, modifier: Modifier = Modifie
     }
     Column(modifier.fillMaxWidth()) {
         if (bitmap != null) {
+            var viewer by remember { mutableStateOf(false) }
             Image(
                 bitmap = bitmap,
                 contentDescription = caption,
@@ -41,8 +46,10 @@ fun InlineImage(image: ImageData, caption: String?, modifier: Modifier = Modifie
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 320.dp)
-                    .clip(RoundedCornerShape(10.dp)),
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { viewer = true },
             )
+            if (viewer) ImageViewerDialog(bitmap = bitmap, onDismiss = { viewer = false })
         } else {
             Text(
                 "[image]",

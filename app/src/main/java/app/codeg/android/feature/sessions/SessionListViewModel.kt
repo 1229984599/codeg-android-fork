@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.codeg.android.R
 import app.codeg.android.core.data.ServerRepository
+import app.codeg.android.core.datastore.ReadStateStore
 import app.codeg.android.core.datastore.ServerProfile
 import app.codeg.android.core.datastore.TagFilterStore
 import app.codeg.android.core.model.BranchTagSetting
@@ -49,11 +50,21 @@ import javax.inject.Inject
 class SessionListViewModel @Inject constructor(
     private val repository: ServerRepository,
     private val tagFilterStore: TagFilterStore,
+    private val readState: ReadStateStore,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(SessionListUiState())
     val ui: StateFlow<SessionListUiState> = _ui.asStateFlow()
+
+    /** conversationId → last time this device opened it; drives the list's unread dot. */
+    val lastOpened: StateFlow<Map<Int, Long>> = readState.lastOpened
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Clear a row's unread dot without opening the conversation. */
+    fun markRead(conversation: ConversationSummary) {
+        viewModelScope.launch { readState.markOpened(conversation.id) }
+    }
 
     /**
      * The grouped, fully-sorted sections the Chats list renders (Pinned / per-folder

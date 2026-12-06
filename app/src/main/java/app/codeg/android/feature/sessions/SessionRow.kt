@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.DropdownMenu
@@ -87,8 +88,11 @@ fun SessionRow(
     tags: List<ConversationTag> = emptyList(),
     branchChip: String? = null,
     branchColor: String = BranchTagSetting.DEFAULT_COLOR,
+    /** Server `updatedAt` is newer than this device's last visit (see [ReadStateStore]). */
+    unread: Boolean = false,
+    onMarkRead: (() -> Unit)? = null,
 ) {
-    val hasMenu = onTogglePin != null || onMove != null || onEditTags != null
+    val hasMenu = onTogglePin != null || onMove != null || onEditTags != null || onMarkRead != null
     val colors = CodegTheme.colors
     // Only a running session can be parked on the user.
     val awaiting = LocalAttention.current[conversation.id]?.takeIf { conversation.status.isLive }
@@ -180,11 +184,24 @@ fun SessionRow(
             } else if (conversation.status.isLive) {
                 LivePulse()
             } else {
-                Text(
-                    text = RelativeTime.compact(conversation.updatedAt),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textTertiary,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (unread) {
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(colors.accent),
+                        )
+                    }
+                    Text(
+                        text = RelativeTime.compact(conversation.updatedAt),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary,
+                    )
+                }
             }
         }
 
@@ -220,6 +237,14 @@ fun SessionRow(
                     onClick = {
                         menuOpen = false
                         onMove()
+                    },
+                )
+                if (onMarkRead != null && unread) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.session_mark_read)) },
+                    leadingIcon = { Icon(Icons.Rounded.Done, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onMarkRead()
                     },
                 )
             }

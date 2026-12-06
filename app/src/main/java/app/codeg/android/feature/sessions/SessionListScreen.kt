@@ -108,6 +108,19 @@ fun SessionListScreen(
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val sections by viewModel.sections.collectAsStateWithLifecycle()
+    // Unread = the server bumped `updatedAt` after this device last opened it. A conversation
+    // never opened here stays undotted, so a fresh install is not a field of dots.
+    val lastOpened by viewModel.lastOpened.collectAsStateWithLifecycle()
+    val unreadIds = remember(lastOpened, sections) {
+        val ids = mutableSetOf<Int>()
+        for (section in sections) {
+            for (row in section.rows) {
+                val opened = lastOpened[row.conversation.id] ?: continue
+                if (row.conversation.updatedAt.toEpochMilli() > opened + 2_000) ids += row.conversation.id
+            }
+        }
+        ids
+    }
     // Collapsed section ids. In the composable (not the VM) so collapsing never
     // re-runs the grouping flow; rememberSaveable keeps the fold state across
     // rotation / process death.
@@ -251,6 +264,8 @@ fun SessionListScreen(
                             },
                             onEditTags = { conv -> tagging = conv },
                             onDeleteSession = { conv -> pendingDelete = conv },
+                            unreadIds = unreadIds,
+                            onMarkRead = viewModel::markRead,
                             branchColor = ui.branchTag.color,
                             filterBar = if (filter.isActive) ({
                                 TagFilterBar(filter, ui.tags, viewModel::setTagFilter, Modifier.padding(horizontal = 4.dp))
@@ -324,6 +339,8 @@ private fun SessionList(
     onMove: (ConversationSummary) -> Unit,
     onEditTags: (ConversationSummary) -> Unit,
     onDeleteSession: (ConversationSummary) -> Unit,
+    unreadIds: Set<Int>,
+    onMarkRead: (ConversationSummary) -> Unit,
     branchColor: String,
     filterBar: (@Composable () -> Unit)?,
     refreshError: String?,
@@ -462,6 +479,8 @@ private fun SessionList(
                             onTogglePin = { onTogglePin(row.conversation) },
                             onMove = if (row.conversation.isMovable) ({ onMove(row.conversation) }) else null,
                             onEditTags = { onEditTags(row.conversation) },
+                            unread = row.conversation.id in unreadIds,
+                            onMarkRead = { onMarkRead(row.conversation) },
                             tags = row.tags,
                             branchChip = row.branchChip,
                             branchColor = branchColor,

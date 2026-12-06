@@ -21,6 +21,8 @@ import app.codeg.android.core.data.ServerRepository
 import app.codeg.android.core.datastore.SelectorPrefs
 import app.codeg.android.core.datastore.Bookmark
 import app.codeg.android.core.datastore.BookmarksStore
+import app.codeg.android.core.datastore.DraftStore
+import app.codeg.android.core.datastore.ReadStateStore
 import app.codeg.android.core.datastore.SelectorPrefsStore
 import app.codeg.android.core.datastore.ServerProfile
 import app.codeg.android.core.model.AcpEvent
@@ -78,6 +80,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -160,6 +164,8 @@ class SessionDetailViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val workTasks: WorkTaskRepository,
     private val bookmarksStore: BookmarksStore,
+    private val drafts: DraftStore,
+    private val readState: ReadStateStore,
 ) : ViewModel() {
 
     /** "Create a to-do from this message": the board's editor, over the conversation. */
@@ -184,6 +190,35 @@ class SessionDetailViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The composer draft saved for this conversation, read once. Null until the read lands;
+     * the screen only restores it into an empty composer, so a fresh draft typed meanwhile
+     * wins.
+     */
+    private val _savedDraft = MutableStateFlow<String?>(null)
+    val savedDraft: StateFlow<String?> = _savedDraft.asStateFlow()
+
+    /** Where this screen's composer draft lives. A conversation not created yet shares -1. */
+    private val draftKey: Int get() = conversationIdArg ?: -1
+    private var draftSaveJob: Job? = null
+
+    /** Keep the composer text across leaving the screen, rotation and process death. */
+    fun onDraftChanged(text: String) {
+        draftSaveJob?.cancel()
+        draftSaveJob = viewModelScope.launch {
+            delay(400)
+            drafts.save(draftKey, text)
+        }
+    }
+
+    /** Write the draft out now — on leaving the screen, so a quick exit never loses it. */
+    fun flushDraft(text: String) {
+        draftSaveJob?.cancel()
+        viewModelScope.launch {
+            withContext(NonCancellable) { drafts.save(draftKey, text) }
+        }
+    }
+
     /** The server's capabilities as they change (what the screen re-reads [canCreateTasks] on). */
     val capabilitiesFlow get() = capabilities.current
 
@@ -202,6 +237,9 @@ class SessionDetailViewModel @Inject constructor(
 
     /** The to-do this conversation was opened from (the board's "open conversation"), or null. */
     val drivenByTaskId: Int? = savedStateHandle.get<Int>("taskId")?.takeIf { it > 0 }
+
+    /** A find query handed in by the global search, applied as the screen opens. */
+    val initialFind: String? = savedStateHandle.get<String>("find")?.takeIf { it.isNotBlank() }
 
     private var profile: ServerProfile? = null
     private var client: CodegClient? = null
@@ -459,6 +497,12 @@ class SessionDetailViewModel @Inject constructor(
     init {
         queue.start()
         load()
+        // Restore this conversation's composer draft (client-only) and note the visit for the
+        // list's unread dot. A conversation created later by the first send starts with none.
+        viewModelScope.launch {
+            _savedDraft.value = drafts.load(draftKey)
+            readState.markOpened(draftKey)
+        }
         // "Waiting for you" for the lists (U11): what this screen's connection is parked on,
         // while it holds one.
         viewModelScope.launch {

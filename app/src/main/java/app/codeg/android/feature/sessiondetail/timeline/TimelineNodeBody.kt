@@ -261,6 +261,11 @@ private fun UserNodeBody(turn: MessageTurn, modifier: Modifier) {
                 leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                 onClick = { menu = false; clipboard.setText(AnnotatedString(text)) },
             )
+            // Markdown stripped: what one wants when pasting a reply into a chat or a doc.
+            if (text.isNotEmpty()) DropdownMenuItem(
+                text = { Text(stringResource(R.string.message_copy_plain)) },
+                onClick = { menu = false; clipboard.setText(AnnotatedString(text.toPlainText())) },
+            )
             // Fill the message back into the composer. Offered on its own — never gated on the
             // server-side edit — so any sent message can be reused as the next prompt.
             val onRefill = actions.onRefill
@@ -743,3 +748,19 @@ private fun compactTokens(n: Int): String = when {
 
 private fun trimNum(v: Double): String = if (v >= 100) v.roundToInt().toString() else String.format("%.1f", v)
 
+/**
+ * Markdown → readable plain text for pasting elsewhere: fenced code keeps its body, links keep
+ * their label, emphasis/heading/quote/list markers drop out.
+ */
+private fun String.toPlainText(): String {
+    var s = replace(Regex("```[\\w+#.-]*\\n?"), "")
+    s = s.replace(Regex("`([^`\\n]*)`")) { it.groupValues[1] }
+    s = s.replace(Regex("!\\[([^\\]]*)]\\([^)]*\\)")) { it.groupValues[1] }
+    s = s.replace(Regex("\\[([^\\]]*)]\\([^)]*\\)")) { it.groupValues[1] }
+    s = s.replace(Regex("(?m)^#{1,6}[ \\t]+"), "")
+    s = s.replace(Regex("\\*\\*([^*]+)\\*\\*")) { it.groupValues[1] }
+    s = s.replace(Regex("__([^_]+)__")) { it.groupValues[1] }
+    s = s.replace(Regex("(?m)^[ \\t]*[-*+][ \\t]+"), "")
+    s = s.replace(Regex("(?m)^[ \\t]*>[ \\t]?"), "")
+    return s.trim()
+}

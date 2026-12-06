@@ -52,7 +52,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,6 +69,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.codeg.android.R
 import app.codeg.android.core.datastore.TextSizeMode
+import app.codeg.android.core.update.UpdateChecker
 import app.codeg.android.core.designsystem.component.CodegSegmented
 import app.codeg.android.core.designsystem.component.SettingsIconBadge
 import app.codeg.android.core.designsystem.theme.AccentPalette
@@ -75,6 +78,8 @@ import app.codeg.android.core.data.ServerVersion
 import app.codeg.android.core.data.VersionStatus
 import app.codeg.android.core.datastore.ThemeMode
 import app.codeg.android.core.model.AgentType
+import kotlinx.coroutines.launch
+import java.time.Instant
 
 private enum class SettingsLeaf(@StringRes val titleRes: Int, val icon: ImageVector, @StringRes val groupRes: Int, val implemented: Boolean) {
     APPEARANCE(R.string.settings_leaf_appearance, Icons.Rounded.Brush, R.string.settings_group_personalization, true),
@@ -278,6 +283,61 @@ private fun AboutScreen(viewModel: SettingsViewModel) {
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
         Text(stringResource(R.string.settings_version, appVersion), fontSize = 13.sp, color = colors.textSecondary)
+        val scope = rememberCoroutineScope()
+        val uriHandler = LocalUriHandler.current
+        // Compared with the release asset's date: this copy's install time is the reference.
+        val installedAt = remember {
+            runCatching {
+                context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+            }.getOrDefault(0L)
+        }
+        var checking by remember { mutableStateOf(false) }
+        var apkUrl by remember { mutableStateOf<String?>(null) }
+        var buildDate by remember { mutableStateOf("") }
+        var updateStatus by remember { mutableStateOf(UpdateStatus.None) }
+        TextButton(onClick = {
+            val url = apkUrl
+            if (checking) return@TextButton
+            if (url != null) {
+                runCatching { uriHandler.openUri(url) }
+                return@TextButton
+            }
+            checking = true
+            scope.launch {
+                val info = UpdateChecker.check()
+                checking = false
+                if (info == null) {
+                    updateStatus = UpdateStatus.Failed
+                    return@launch
+                }
+                val at = runCatching { Instant.parse(info.createdAt).toEpochMilli() }.getOrDefault(0L)
+                buildDate = info.createdAt.take(10)
+                if (at > installedAt + 60_000) {
+                    apkUrl = info.apkUrl
+                    updateStatus = UpdateStatus.Available
+                } else {
+                    updateStatus = UpdateStatus.UpToDate
+                }
+            }
+        }) {
+            Text(
+                stringResource(
+                    when {
+                        checking -> R.string.settings_checking_update
+                        apkUrl != null -> R.string.settings_download_update
+                        else -> R.string.settings_check_update
+                    },
+                ),
+                fontSize = 13.sp,
+                color = if (apkUrl != null) colors.accent else colors.textSecondary,
+            )
+        }
+        when (updateStatus) {
+            UpdateStatus.Available -> Text(stringResource(R.string.settings_update_available, buildDate), fontSize = 12.sp, color = colors.accent)
+            UpdateStatus.UpToDate -> Text(stringResource(R.string.settings_up_to_date), fontSize = 12.sp, color = colors.textTertiary)
+            UpdateStatus.Failed -> Text(stringResource(R.string.settings_update_failed), fontSize = 12.sp, color = colors.danger)
+            UpdateStatus.None -> Unit
+        }
         about.serverName?.let { Text(stringResource(R.string.settings_server, it), fontSize = 13.sp, color = colors.textSecondary) }
         about.serverVersion?.let { Text(stringResource(R.string.settings_codeg_version, it), fontSize = 13.sp, color = colors.textTertiary) }
         when (val status = about.versionStatus) {
@@ -302,6 +362,9 @@ private fun AboutScreen(viewModel: SettingsViewModel) {
         )
     }
 }
+
+/** The About screen's update check state; None until the user asks. */
+private enum class UpdateStatus { None, Available, UpToDate, Failed }
 
 @Composable
 private fun ToggleCard(

@@ -1,6 +1,7 @@
 package app.codeg.android.feature.main
 
 import androidx.annotation.StringRes
+import android.net.Uri
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -286,19 +287,27 @@ fun MainShell(appViewModel: AppViewModel, servers: List<ServerProfile>) {
                 }
             }
             composable(HomeTab.SEARCH.route) {
-                frame(HomeTab.SEARCH) { SearchScreen(onOpenConversation = { id -> nav.navigate("conversation/$id") }) }
+                frame(HomeTab.SEARCH) { SearchScreen(onOpenConversation = { id, q ->
+                    val suffix = if (q.isNullOrBlank()) "" else "?find=${Uri.encode(q)}"
+                    nav.navigate("conversation/$id$suffix")
+                }) }
             }
             composable(HomeTab.SETTINGS.route) {
                 frame(HomeTab.SETTINGS) { SettingsScreen() }
             }
 
             composable(
-                route = "conversation/{id}?taskId={taskId}",
+                route = "conversation/{id}?taskId={taskId}&find={find}",
                 arguments = listOf(
                     navArgument("id") { type = NavType.IntType },
                     navArgument("taskId") {
                         type = NavType.IntType
                         defaultValue = -1
+                    },
+                    navArgument("find") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
                     },
                 ),
             ) {

@@ -115,12 +115,22 @@ jobs:
           tag_name: fork-latest
           name: Codeg patched build
           body: |
-            Patched Codeg Android client (based on xintaofei/codeg-android v1.2.0).
+            Patched Codeg Android client (based on xintaofei/codeg-android v1.3.0).
 
             Fixes:
             - directory browser path bar is editable: type any absolute path (e.g. `E:\`);
             - parent navigation understands Windows backslash separators;
             - directory load errors are surfaced.
+
+            Client-only conveniences:
+            - composer drafts persist per conversation (survive leaving, rotation, process death);
+            - images open full-screen with pinch/double-tap zoom and Save to gallery;
+            - code blocks are selectable and find hits are tinted inside them;
+            - unread dots on the session list, plus "Mark as read";
+            - full-screen editor for long prompts;
+            - a global search result opens the conversation with its find bar pre-filled;
+            - About offers a build update check against this release;
+            - "Copy as plain text" in the message menu.
 
             Built from `${{ github.sha }}`.
           files: |

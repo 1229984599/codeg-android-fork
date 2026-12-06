@@ -99,6 +99,8 @@ fun SessionRow(
             modifier = modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
+                // Opaque, so the swipe background behind it shows only where the row slid away.
+                .background(colors.bg)
                 .then(
                     if (selected) Modifier.background(colors.accent.copy(alpha = 0.18f)) else Modifier,
                 )

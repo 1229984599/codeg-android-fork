@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -67,6 +68,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.codeg.android.R
@@ -392,20 +394,64 @@ private fun SessionList(
                         enableDismissFromEndToStart = true,
                         backgroundContent = {
                             Row(
-                                Modifier.fillMaxSize().padding(horizontal = 24.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(14.dp)),
                             ) {
-                                Icon(
-                                    Icons.Rounded.PushPin,
-                                    contentDescription = stringResource(R.string.session_pin),
-                                    tint = colors.accent,
-                                )
-                                Icon(
-                                    Icons.Rounded.Delete,
-                                    contentDescription = stringResource(R.string.common_delete),
-                                    tint = colors.danger,
-                                )
+                                // A rightward swipe reveals this: pin / unpin.
+                                Box(
+                                    Modifier
+                                        .fillMaxHeight()
+                                        .weight(1f)
+                                        .background(colors.accent.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    Row(
+                                        Modifier.padding(start = 20.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.PushPin,
+                                            contentDescription = null,
+                                            tint = colors.accent,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            stringResource(if (row.conversation.isPinned) R.string.session_unpin else R.string.session_pin),
+                                            color = colors.accent,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
+                                }
+                                // A leftward swipe reveals this: delete.
+                                Box(
+                                    Modifier
+                                        .fillMaxHeight()
+                                        .weight(1f)
+                                        .background(colors.danger.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.CenterEnd,
+                                ) {
+                                    Row(
+                                        Modifier.padding(end = 20.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.common_delete),
+                                            color = colors.danger,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                        Icon(
+                                            Icons.Rounded.Delete,
+                                            contentDescription = null,
+                                            tint = colors.danger,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
                             }
                         },
                     ) {

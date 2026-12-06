@@ -1733,6 +1733,8 @@
     </plurals>
     <string name="message_menu_label">消息操作</string>
     <string name="message_refill_composer">填入输入框</string>
+    <string name="message_resend">重新发送</string>
+    <string name="resend_no_connection">未连接到服务器</string>
     <string name="message_bookmark">收藏</string>
     <string name="message_unbookmark">取消收藏</string>
     <string name="bookmarks_title">收藏的消息</string>

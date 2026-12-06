@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -133,6 +134,8 @@ data class MessageActions(
     val onAsk: ((String) -> Unit)? = null,
     /** Put the message's text into the composer (null: no composer to fill). */
     val onRefill: ((String) -> Unit)? = null,
+    /** Send this message's text again as a fresh prompt (null: nothing to send on). */
+    val onResend: ((String) -> Unit)? = null,
     /** Turn ids already starred in this conversation (drawn as a filled bookmark). */
     val bookmarkedTurnIds: Set<String> = emptySet(),
     /** Star/unstar a message by (turnId, snippet); null where bookmarks aren't available. */
@@ -265,6 +268,13 @@ private fun UserNodeBody(turn: MessageTurn, modifier: Modifier) {
                 text = { Text(stringResource(R.string.message_refill_composer)) },
                 leadingIcon = { Icon(Icons.Rounded.ContentPaste, contentDescription = null) },
                 onClick = { menu = false; onRefill(text) },
+            )
+            // Send it again — for a message the server never got (a network failure).
+            val onResend = actions.onResend
+            if (onResend != null && text.isNotEmpty()) DropdownMenuItem(
+                text = { Text(stringResource(R.string.message_resend)) },
+                leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                onClick = { menu = false; onResend(text) },
             )
             val onToggleBookmark = actions.onToggleBookmark
             if (onToggleBookmark != null && text.isNotEmpty()) {

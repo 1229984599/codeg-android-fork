@@ -375,6 +375,8 @@ fun SessionDetailScreen(
             },
             onNotice = viewModel::showNotice,
             onCreateTask = if (canCreateTasks) viewModel::createTaskFrom else null,
+            // Re-issue a message the server never got (a network / connection failure).
+            onResend = viewModel::resendMessage,
             bookmarkedTurnIds = bookmarkedIds,
             onToggleBookmark = viewModel::toggleBookmark,
         )

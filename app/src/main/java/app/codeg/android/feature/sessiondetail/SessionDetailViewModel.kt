@@ -611,6 +611,27 @@ class SessionDetailViewModel @Inject constructor(
         send(trimmed, state.attachments, SendOrigin.COMPOSER)
     }
 
+    /**
+     * Send [text] again as a fresh prompt — the composer's send without the draft. Used to
+     * re-issue a message the server never got (a network / connection failure, or an error the
+     * backend reported). It carries no attachments and never touches the composer; while a turn
+     * runs it joins the queue like any other send.
+     */
+    fun resendMessage(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        if (client == null) {
+            _ui.update { it.copy(notice = appContext.getString(R.string.resend_no_connection)) }
+            return
+        }
+        val state = _ui.value
+        if (state.isInFlight || state.queue.isNotEmpty() || connectionOps > 0) {
+            queue.enqueue(QueuedPrompt(UUID.randomUUID().toString(), trimmed, emptyList()), front = false, resume = true)
+            return
+        }
+        send(trimmed, emptyList(), SendOrigin.RESEND)
+    }
+
     /** Who a send is for, which decides what it consumes and where a bounce puts it back. */
     private enum class SendOrigin {
         /** The composer's draft: consumes its attachments; a bounce queues it at the tail. */
@@ -618,6 +639,10 @@ class SessionDetailViewModel @Inject constructor(
 
         /** A queued message: a bounce puts it back at the head, ahead of the ones behind it. */
         QUEUE,
+
+        /** A message the user re-sent from its own bubble: never touches the composer's
+         *  attachments; a bounce queues it at the tail like the composer's draft. */
+        RESEND,
 
         /** A prompt the app itself wrote (today: the revision notes from a plan-approval
          *  "request changes", which Grok expects as the very next turn). Never consumes the
@@ -2860,7 +2885,7 @@ class SessionDetailViewModel @Inject constructor(
                 live = null,
                 isInFlight = false,
                 sendStatus = null,
-                queue = SendQueueController.queued(it.queue, item, front = origin != SendOrigin.COMPOSER),
+                queue = SendQueueController.queued(it.queue, item, front = origin != SendOrigin.COMPOSER && origin != SendOrigin.RESEND),
             )
         }
     }

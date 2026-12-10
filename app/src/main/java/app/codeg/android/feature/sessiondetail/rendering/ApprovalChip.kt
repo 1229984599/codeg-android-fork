@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,8 +22,12 @@ import androidx.compose.ui.unit.sp
 import app.codeg.android.R
 import app.codeg.android.core.designsystem.theme.CodegTheme
 
-/** The tone of a step waiting on the user, and of an approval that let a call through. */
-internal val ToolWarning = Color(0xFFE0A33A)
+/**
+ * The tone of a step waiting on the user, and of an approval that let a call through. Read from
+ * the theme rather than fixed, so it stays legible in light mode too.
+ */
+internal val ToolWarning: Color
+    @Composable @ReadOnlyComposable get() = CodegTheme.colors.warning
 
 /**
  * The live connection's view of the thread, for the rows it marks ([liveToolStep]). Provided by

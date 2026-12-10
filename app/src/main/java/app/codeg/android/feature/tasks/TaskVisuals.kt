@@ -32,6 +32,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,7 +73,8 @@ fun taskStatusLabel(task: WorkTask): String = when {
 }
 
 private val Amber = Color(0xFFF5BD5C)
-private val Green = Color(0xFF85D18F)
+private val Green: Color
+    @Composable @ReadOnlyComposable get() = CodegTheme.colors.success
 
 /** Status chip (desktop `StatusChip`): live statuses spin, attention ones amber, done green, failed red. */
 @Composable

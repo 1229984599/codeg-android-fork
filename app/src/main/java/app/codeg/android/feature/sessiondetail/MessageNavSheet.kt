@@ -1,5 +1,6 @@
 package app.codeg.android.feature.sessiondetail
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +63,7 @@ fun MessageNavSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = CodegTheme.colors
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
     val earlierRow = hasEarlier && outline !is OutlineState.Ready
@@ -136,7 +139,7 @@ fun MessageNavSheet(
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            if (last && running) stringResource(R.string.message_nav_running) else RelativeTime.compact(entry.sentAt),
+                            if (last && running) stringResource(R.string.message_nav_running) else RelativeTime.compact(context, entry.sentAt),
                             fontSize = 12.sp,
                             color = if (last && running) colors.accent else colors.textTertiary,
                         )

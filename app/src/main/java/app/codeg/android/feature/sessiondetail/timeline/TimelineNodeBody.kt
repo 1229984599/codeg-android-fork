@@ -1,5 +1,6 @@
 package app.codeg.android.feature.sessiondetail.timeline
 
+import android.content.Context
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
@@ -56,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,9 +71,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -106,7 +111,8 @@ import app.codeg.android.feature.sessiondetail.rendering.ToolGroupCard
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-private val SuccessGreen = Color(0xFF85D18F)
+private val SuccessGreen: Color
+    @Composable @ReadOnlyComposable get() = CodegTheme.colors.success
 
 /** Scrolls the timeline to a node id — used by the footer's jump-to-question button. */
 val LocalTimelineScroll = staticCompositionLocalOf<(String) -> Unit> { {} }
@@ -163,7 +169,15 @@ fun NodeBody(node: TimelineNode, modifier: Modifier = Modifier) {
         is NodeContent.System -> SystemNodeBody(c.turn, modifier)
         is NodeContent.AssistantBlock ->
             if (c.streaming) {
-                Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // A reply arriving word by word is invisible to a reader who cannot see the
+                // screen. Politeness, not assertive: it may finish the sentence it is on first.
+                val streamingLabel = stringResource(R.string.message_sending)
+                Column(
+                    modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = streamingLabel },
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     SingleBlockView(c.block, streaming = true, assistantReply = true)
                     BlinkingCaret()
                 }
@@ -348,6 +362,7 @@ private fun SystemNodeBody(turn: MessageTurn, modifier: Modifier) {
 private fun TurnFooter(footer: NodeContent.Footer, agent: AgentType, modifier: Modifier) {
     val turn = footer.turn
     val colors = CodegTheme.colors
+    val context = LocalContext.current
     // Copy text joins every block → memoize it. Meta stays live so the relative time
     // ("47m") keeps ticking rather than freezing at whatever it was when first composed.
     val copyText = remember(turn) {
@@ -356,7 +371,7 @@ private fun TurnFooter(footer: NodeContent.Footer, agent: AgentType, modifier: M
             .joinToString("\n\n")
     }
     val meta = buildList {
-        add(RelativeTime.compact(turn.completedAt ?: turn.timestamp))
+        add(RelativeTime.compact(context, turn.completedAt ?: turn.timestamp))
         val tokens = turn.usage?.total ?: 0
         if (tokens > 0) add(compactTokens(tokens))
         // The time the reply took is its header's (see [ReplyHeaderBody]).

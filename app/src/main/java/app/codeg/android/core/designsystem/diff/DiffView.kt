@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,14 +34,36 @@ import androidx.compose.ui.unit.sp
 import app.codeg.android.R
 import app.codeg.android.core.designsystem.theme.CodegTheme
 
-private val AddedFg = Color(0xFF8CE69E)
-private val DeletedFg = Color(0xFFF58585)
+private val AddedFg: Color
+    @Composable @ReadOnlyComposable get() = CodegTheme.colors.diffAdded
+private val DeletedFg: Color
+    @Composable @ReadOnlyComposable get() = CodegTheme.colors.diffDeleted
 private val AddedBg = Color(0xFF3DDC84).copy(alpha = 0.12f)
 private val DeletedBg = Color(0xFFF55555).copy(alpha = 0.12f)
 
+/**
+ * Rows a diff draws before it is asked for more. A `Column`, not a `LazyColumn`, because a
+ * diff lives inside the transcript's own list: nesting one lazy list in another is not
+ * allowed. The page is what keeps that honest — one tap composes at most [DiffPage.Rows]
+ * more rows, so expanding a 5,000-line change is a step at a time rather than a freeze.
+ */
+object DiffPage {
+    const val Rows = 80
+
+    /** How many of [total] rows are drawn once [revealed] extra pages have been asked for. */
+    fun visible(total: Int, revealed: Int): Int = (Rows * (revealed + 1)).coerceAtMost(total)
+
+    /** Whether a further tap has anything to add. */
+    fun hasMore(total: Int, revealed: Int): Boolean = visible(total, revealed) < total
+
+    /** What a further tap still leaves to reveal, after the page it draws. */
+    fun remainingAfterNextPage(total: Int, revealed: Int): Int =
+        (total - visible(total, revealed) - Rows).coerceAtLeast(0)
+}
+
 /** Renders a parsed unified diff (one or more files). Port of the iOS `DiffView`. */
 @Composable
-fun DiffView(files: List<DiffFile>, modifier: Modifier = Modifier, collapseAfter: Int = 80) {
+fun DiffView(files: List<DiffFile>, modifier: Modifier = Modifier, collapseAfter: Int = DiffPage.Rows) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (file in files) DiffFileView(file, collapseAfter)
     }
@@ -49,8 +74,10 @@ private fun DiffFileView(file: DiffFile, collapseAfter: Int) {
     val colors = CodegTheme.colors
     val allRows = remember(file) { file.hunks.flatMap { it.rows } }
     val collapsible = allRows.size > collapseAfter
-    var expanded by remember(file) { mutableStateOf(false) }
-    val rows = if (collapsible && !expanded) allRows.take(collapseAfter) else allRows
+    // Pages revealed beyond the first; 0 is the collapsed state.
+    var revealed by remember(file) { mutableIntStateOf(0) }
+    val rows = remember(allRows, revealed) { allRows.take(DiffPage.visible(allRows.size, revealed)) }
+    val more = DiffPage.hasMore(allRows.size, revealed)
 
     Column(
         Modifier
@@ -81,19 +108,35 @@ private fun DiffFileView(file: DiffFile, collapseAfter: Int) {
                 Text("−${file.deletions}", color = DeletedFg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            Column {
-                for (row in rows) DiffRowView(row)
+        // Selectable like a code block: copying an added line out of a diff is the common
+        // reason to be looking at one, and the transcript's other code is already selectable.
+        SelectionContainer {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                Column {
+                    for (row in rows) DiffRowView(row)
+                }
             }
         }
         if (collapsible) {
+            // The label says both halves of it: how much this tap draws, and how much would
+            // still be left. "Show 4,920 more lines" for a page of 80 would be a lie.
+            val label = if (more) {
+                val left = DiffPage.remainingAfterNextPage(allRows.size, revealed)
+                if (left > 0) {
+                    stringResource(R.string.diff_show_page_more_lines, DiffPage.Rows, left)
+                } else {
+                    stringResource(R.string.diff_show_more_lines, allRows.size - DiffPage.visible(allRows.size, revealed))
+                }
+            } else {
+                stringResource(R.string.diff_show_less)
+            }
             Text(
-                text = if (expanded) stringResource(R.string.diff_show_less) else stringResource(R.string.diff_show_more_lines, allRows.size - collapseAfter),
+                text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.accent,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { expanded = !expanded }
+                    .clickable { revealed = if (more) revealed + 1 else 0 }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }

@@ -77,29 +77,17 @@ class AppSettingsStore @Inject constructor(
         )
     }
 
-    suspend fun setThemeMode(mode: ThemeMode) {
-        dataStore.edit { it[MODE] = mode.id }
-    }
+    suspend fun setThemeMode(mode: ThemeMode): Boolean = dataStore.editSafely { it[MODE] = mode.id }
 
-    suspend fun setAccent(accentId: String) {
-        dataStore.edit { it[ACCENT] = accentId }
-    }
+    suspend fun setAccent(accentId: String): Boolean = dataStore.editSafely { it[ACCENT] = accentId }
 
-    suspend fun setChatHtmlRendering(enabled: Boolean) {
-        dataStore.edit { it[CHAT_HTML] = enabled }
-    }
+    suspend fun setChatHtmlRendering(enabled: Boolean): Boolean = dataStore.editSafely { it[CHAT_HTML] = enabled }
 
-    suspend fun setTextSize(mode: TextSizeMode) {
-        dataStore.edit { it[TEXT_SIZE] = mode.id }
-    }
+    suspend fun setTextSize(mode: TextSizeMode): Boolean = dataStore.editSafely { it[TEXT_SIZE] = mode.id }
 
-    suspend fun setCodeWrap(enabled: Boolean) {
-        dataStore.edit { it[CODE_WRAP] = enabled }
-    }
+    suspend fun setCodeWrap(enabled: Boolean): Boolean = dataStore.editSafely { it[CODE_WRAP] = enabled }
 
-    suspend fun setKeepScreenOn(enabled: Boolean) {
-        dataStore.edit { it[KEEP_SCREEN_ON] = enabled }
-    }
+    suspend fun setKeepScreenOn(enabled: Boolean): Boolean = dataStore.editSafely { it[KEEP_SCREEN_ON] = enabled }
 
     private companion object {
         val MODE = stringPreferencesKey("theme_mode")

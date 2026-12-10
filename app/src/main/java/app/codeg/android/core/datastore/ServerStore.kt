@@ -2,7 +2,6 @@ package app.codeg.android.core.datastore
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -16,6 +15,9 @@ import javax.inject.Singleton
  * Persists the list of [ServerProfile]s and which one is selected, in a
  * DataStore (the profiles list is JSON-encoded under one key). The selected id
  * survives restarts, mirroring the iOS `codeg.lastSelectedServerID`.
+ *
+ * Every write reports whether it landed, and a profile list that cannot be READ is never
+ * written over — the alternative is losing every saved server to a corrupt blob.
  */
 @Singleton
 class ServerStore @Inject constructor(
@@ -30,32 +32,35 @@ class ServerStore @Inject constructor(
         dataStore.data.map { it[SELECTED] }
 
     /** Insert or replace a profile (matched by id). First profile auto-selects. */
-    suspend fun upsert(profile: ServerProfile) {
-        dataStore.edit { prefs ->
-            val list = decode(prefs[PROFILES]).toMutableList()
+    suspend fun upsert(profile: ServerProfile): Boolean {
+        var refused = false
+        val ok = dataStore.editSafely { prefs ->
+            val current = decodeListOrRefuse(prefs[PROFILES]) { json.decodeFromString<List<ServerProfile>>(it) }
+            if (current == null) {
+                refused = true
+                return@editSafely
+            }
+            val list = current.toMutableList()
             val idx = list.indexOfFirst { it.id == profile.id }
             if (idx >= 0) list[idx] = profile else list.add(profile)
             prefs[PROFILES] = json.encodeToString(list)
             if (prefs[SELECTED] == null) prefs[SELECTED] = profile.id
         }
+        return ok && !refused
     }
 
     /** Remove a profile; if it was selected, fall back to the first remaining. */
-    suspend fun delete(id: String) {
-        dataStore.edit { prefs ->
-            val list = decode(prefs[PROFILES]).filterNot { it.id == id }
-            prefs[PROFILES] = json.encodeToString(list)
-            if (prefs[SELECTED] == id) {
-                val next = list.firstOrNull()?.id
-                if (next != null) prefs[SELECTED] = next else prefs.remove(SELECTED)
-            }
+    suspend fun delete(id: String): Boolean = dataStore.editSafely { prefs ->
+        val list = decode(prefs[PROFILES]).filterNot { it.id == id }
+        prefs[PROFILES] = json.encodeToString(list)
+        if (prefs[SELECTED] == id) {
+            val next = list.firstOrNull()?.id
+            if (next != null) prefs[SELECTED] = next else prefs.remove(SELECTED)
         }
     }
 
-    suspend fun select(id: String?) {
-        dataStore.edit { prefs ->
-            if (id == null) prefs.remove(SELECTED) else prefs[SELECTED] = id
-        }
+    suspend fun select(id: String?): Boolean = dataStore.editSafely { prefs ->
+        if (id == null) prefs.remove(SELECTED) else prefs[SELECTED] = id
     }
 
     private fun decode(raw: String?): List<ServerProfile> =

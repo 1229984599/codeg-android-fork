@@ -26,6 +26,17 @@
     <string name="server_section_connection">Connection</string>
     <string name="server_section_auth">Authentication</string>
     <string name="server_none_selected">No server selected</string>
+    <string name="server_url_required">An address is needed</string>
+    <string name="server_url_malformed">That address can\'t be read</string>
+    <string name="server_url_missing_scheme">Start it with http:// or https://</string>
+    <string name="server_url_unsupported_scheme">Only http:// and https:// work here</string>
+    <string name="server_url_no_host">Add the host, e.g. http://192.168.1.10:3080</string>
+    <string name="server_url_bad_port">That port isn\'t a number from 1 to 65535</string>
+    <string name="server_url_cleartext">Plain HTTP: your token and this conversation travel unreadable only to someone on the same network. Use https:// if the server offers it.</string>
+    <string name="server_save_failed">Couldn\'t save this server on this device</string>
+    <string name="server_discard_title">Discard your changes?</string>
+    <string name="server_discard_message">What you typed hasn\'t been saved.</string>
+    <string name="server_discard_confirm">Discard</string>
 
     <!-- Home (smoke screen) -->
     <string name="home_title">Codeg</string>
@@ -102,6 +113,13 @@
     <string name="common_retry">Retry</string>
     <string name="common_dismiss">Dismiss</string>
     <string name="common_cancel">Cancel</string>
+    <string name="field_show_secret">Show</string>
+    <string name="field_hide_secret">Hide</string>
+    <string name="tool_state_running">Running</string>
+    <string name="tool_state_done">Finished</string>
+    <string name="tool_state_failed">Failed</string>
+    <string name="tool_state_waiting">Waiting for you</string>
+    <string name="message_sending">Reply being written</string>
     <string name="common_save">Save</string>
     <string name="common_delete">Delete</string>
     <string name="common_edit">Edit</string>
@@ -1176,7 +1194,6 @@
     <string name="timeline_copied">Copied</string>
     <string name="timeline_copy">Copy</string>
     <string name="timeline_scroll_to_question">Scroll to question</string>
-    <string name="timeline_question">Question</string>
     <string name="timeline_error_details">Details</string>
     <!-- Headline for a failure recovered from the connection snapshot rather than from the
          live event: the server records the message, but an empty one is possible. -->
@@ -1499,6 +1516,26 @@
     <!-- ===== Core · Diff / Code Block ===== -->
     <string name="diff_show_less">Show less</string>
     <string name="diff_show_more_lines">Show %1$d more lines</string>
+    <string name="diff_show_page_more_lines">Show %1$d more lines (%2$d left)</string>
+    <string name="relative_now">now</string>
+    <string name="relative_date_pattern">MMM d</string>
+    <plurals name="relative_minutes">
+        <item quantity="one">%dm</item>
+        <item quantity="other">%dm</item>
+    </plurals>
+    <plurals name="relative_hours">
+        <item quantity="one">%dh</item>
+        <item quantity="other">%dh</item>
+    </plurals>
+    <plurals name="relative_days">
+        <item quantity="one">%dd</item>
+        <item quantity="other">%dd</item>
+    </plurals>
+    <string name="status_running">Running</string>
+    <string name="status_review">Review</string>
+    <string name="status_done">Done</string>
+    <string name="status_cancelled">Cancelled</string>
+    <string name="status_none">—</string>
     <string name="diff_mode_added">ADDED</string>
     <string name="diff_mode_modified">MODIFIED</string>
     <string name="diff_mode_deleted">DELETED</string>
@@ -1762,6 +1799,17 @@
     <string name="error_server_version_unconfirmed">The server version isn\'t confirmed yet. Try again in a moment.</string>
     <string name="error_feature_unsupported">This server doesn\'t support this action.</string>
     <string name="error_not_implemented">This server doesn\'t have this feature. Upgrading the server may help.</string>
+    <string name="error_unauthorized">Invalid or missing token</string>
+    <string name="error_turn_in_progress">A turn is already in progress</string>
+    <string name="error_decoding">Unexpected response from the server</string>
+    <string name="error_generic">Something went wrong</string>
+    <string name="error_network">No connection to the server</string>
+    <string name="notify_channel_turn">Turn updates</string>
+    <string name="notify_channel_turn_description">Told when a running turn finishes, or when it is waiting on you.</string>
+    <string name="notify_turn_finished">Turn finished</string>
+    <string name="notify_turn_failed">Turn ended with an error</string>
+    <string name="notify_turn_needs_you">The agent is waiting on you</string>
+    <string name="notify_conversation_fallback">Conversation #%1$d</string>
     <string name="error_provider_in_use">%1$s is currently using this provider. Please unlink before deleting.</string>
     <string name="error_provider_endpoint_in_use">After this change %1$s would have no message format it can use on this provider. Bind it to another provider in its settings first.</string>
     <string name="error_acknowledgement_required">This also changes what other agents see (%1$s), so it needs your confirmation.</string>
@@ -2183,7 +2231,6 @@
     <string name="board_editor_attach_image">Attach image</string>
     <string name="board_editor_images_too_large">Some images were left out: a to-do takes at most 10 images and about 1.3 MB of new ones.</string>
     <string name="board_create_from_message">Create to-do from message</string>
-    <string name="board_create_from_message_short">To-do</string>
     <string name="board_created_from_message">To-do created: %1$s</string>
     <string name="board_forge_title">From an issue or pull request</string>
     <string name="board_forge_no_remote">This project has no forge remote (origin) codeg can read — GitHub, GitLab or Gitea.</string>

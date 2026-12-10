@@ -56,16 +56,18 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -105,6 +107,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -276,7 +279,7 @@ fun SessionDetailScreen(
     // In-conversation find: a small bar over the transcript; matches its own text.
     var showFind by rememberSaveable { mutableStateOf(viewModel.initialFind != null) }
     var findQuery by rememberSaveable { mutableStateOf(viewModel.initialFind.orEmpty()) }
-    var findPos by remember { mutableStateOf(0) }
+    var findPos by remember { mutableIntStateOf(0) }
     // Back closes the find bar first, as it would a dialog; a second back leaves the session.
     BackHandler(enabled = showFind) { showFind = false; findQuery = "" }
     var showBookmarks by remember { mutableStateOf(false) }
@@ -764,13 +767,27 @@ fun SessionDetailScreen(
                                 ),
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text(
-                                title,
-                                // A phone's bar is narrow; with no status line under it the title
-                                // gets the bar's full height for a second line.
-                                maxLines = if (awaiting == null && ui.summary?.isAsk != true && compactTopBar) 2 else 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            // The chevron is the whole affordance: without it nothing says the
+                            // title opens anything. It sits beside the text, not inside it, so it
+                            // stays put while the title ellipsizes.
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    title,
+                                    // A phone's bar is narrow; with no status line under it the title
+                                    // gets the bar's full height for a second line.
+                                    maxLines = if (awaiting == null && ui.summary?.isAsk != true && compactTopBar) 2 else 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (ui.summary != null) {
+                                    Icon(
+                                        Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = colors.textTertiary,
+                                        modifier = Modifier.padding(start = 2.dp).size(16.dp),
+                                    )
+                                }
+                            }
                             if (awaiting != null) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Box(Modifier.size(7.dp).clip(CircleShape).background(AwaitingColor))
@@ -958,13 +975,16 @@ fun SessionDetailScreen(
                 }
                 // Keep the last shown message so the exit animation has content to fade.
                 var lastNotice by remember { mutableStateOf("") }
-                LaunchedEffect(ui.notice) { ui.notice?.let { lastNotice = it } }
+                var lastNoticeIsError by remember { mutableStateOf(false) }
+                LaunchedEffect(ui.notice) {
+                    ui.notice?.let { lastNotice = it; lastNoticeIsError = ui.noticeIsError }
+                }
                 AnimatedVisibility(
                     visible = ui.notice != null,
                     enter = expandVertically(tween(220)) + fadeIn(tween(220)),
                     exit = shrinkVertically(tween(180)) + fadeOut(tween(180)),
                 ) {
-                    NoticeBanner(lastNotice, onDismiss = viewModel::dismissNotice)
+                    NoticeBanner(lastNotice, lastNoticeIsError, onDismiss = viewModel::dismissNotice)
                 }
                 if (foldStrips) ComposerFoldRow(foldedStrips, stripsFolded) { stripsFolded = !stripsFolded }
                 ComposerStrips(folded = foldStrips && stripsFolded) {
@@ -1546,16 +1566,28 @@ private fun TaskDrivenBanner(taskId: Int, onDismiss: () -> Unit) {
     }
 }
 
+/**
+ * One line of news above the composer. [isError] picks the tone: a failure is the danger wash
+ * it always was, a confirmation ("Fork done", "Converted") rides the canvas instead — painting
+ * both red made every success look like something had gone wrong.
+ */
 @Composable
-private fun NoticeBanner(message: String, onDismiss: () -> Unit) {
+private fun NoticeBanner(message: String, isError: Boolean, onDismiss: () -> Unit) {
     val colors = CodegTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
-            .background(colors.danger.copy(alpha = 0.14f))
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .background(if (isError) colors.danger.copy(alpha = 0.14f) else colors.bgElevated.copy(alpha = 0.92f))
+            .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Icon(
+            if (isError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
+            contentDescription = null,
+            tint = if (isError) colors.danger else colors.success,
+            modifier = Modifier.size(14.dp),
+        )
         Text(
             message,
             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
@@ -1697,6 +1729,7 @@ private fun BookmarksDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = CodegTheme.colors
+    val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.bookmarks_title)) },
@@ -1726,7 +1759,7 @@ private fun BookmarksDialog(
                                     color = colors.textPrimary,
                                 )
                                 Text(
-                                    text = RelativeTime.compact(Instant.ofEpochMilli(bm.at)),
+                                    text = RelativeTime.compact(context, Instant.ofEpochMilli(bm.at)),
                                     fontSize = 12.sp,
                                     color = colors.textTertiary,
                                 )

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The status-bar glyph for a turn's notification. A single-colour silhouette: the system tints
+  it, so it carries no colour of its own. A filled terminal prompt, which is what the app is.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4,4h16a2,2 0 0 1 2,2v12a2,2 0 0 1 -2,2H4a2,2 0 0 1 -2,-2V6a2,2 0 0 1 2,-2zM4,6v12h16V6H4z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.2,9.2l2.6,2.6l-2.6,2.6l-1.1,-1.1l1.5,-1.5l-1.5,-1.5z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.5,13.2h4.5v1.6h-4.5z" />
+</vector>

@@ -32,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +65,8 @@ import app.codeg.android.feature.sessiondetail.timeline.formatElapsed
 val LocalOpenConversation = staticCompositionLocalOf<((Int) -> Unit)?> { null }
 
 /** A finished step's tint, as the rail's tool markers use it. */
-internal val DelegationDone = Color(0xFF85D18F)
+internal val DelegationDone: Color
+    @Composable @ReadOnlyComposable get() = CodegTheme.colors.success
 
 private val Whitespace = Regex("\\s+")
 

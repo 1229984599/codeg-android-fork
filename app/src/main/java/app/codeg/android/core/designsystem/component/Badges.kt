@@ -19,7 +19,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.codeg.android.R
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.model.AgentType
 import app.codeg.android.core.model.ConversationStatus
@@ -42,21 +45,25 @@ private val Capsule = RoundedCornerShape(percent = 50)
 fun statusColor(status: ConversationStatus): Color = when (status) {
     ConversationStatus.IN_PROGRESS -> Color(0xFF6BC7F2)
     ConversationStatus.PENDING_REVIEW -> Color(0xFFF5BD5C)
-    ConversationStatus.COMPLETED -> Color(0xFF85D18F)
+    ConversationStatus.COMPLETED -> CodegTheme.colors.success
     ConversationStatus.CANCELLED, ConversationStatus.OTHER -> CodegTheme.colors.textTertiary
 }
 
 /** "Waiting for you" (desktop's violet attention ring): a running session parked on the user. */
 val AwaitingColor: Color = Color(0xFFA78BFA)
 
-/** Short status label (iOS `ConversationStatus.label`). */
-fun statusLabel(status: ConversationStatus): String = when (status) {
-    ConversationStatus.IN_PROGRESS -> "Running"
-    ConversationStatus.PENDING_REVIEW -> "Review"
-    ConversationStatus.COMPLETED -> "Done"
-    ConversationStatus.CANCELLED -> "Cancelled"
-    ConversationStatus.OTHER -> "—"
-}
+/** Short status label (iOS `ConversationStatus.label`), in the reader's language. */
+@Composable
+@ReadOnlyComposable
+fun statusLabel(status: ConversationStatus): String = stringResource(
+    when (status) {
+        ConversationStatus.IN_PROGRESS -> R.string.status_running
+        ConversationStatus.PENDING_REVIEW -> R.string.status_review
+        ConversationStatus.COMPLETED -> R.string.status_done
+        ConversationStatus.CANCELLED -> R.string.status_cancelled
+        ConversationStatus.OTHER -> R.string.status_none
+    },
+)
 
 /** Circular agent avatar (iOS `AgentAvatar`): accent wash + thin accent ring. */
 @Composable

@@ -1,5 +1,6 @@
 package app.codeg.android.feature.projects
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +30,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -214,12 +217,13 @@ private fun SyncButton(
 @Composable
 private fun CommitRow(entry: GitLogEntry, onClick: () -> Unit) {
     val colors = CodegTheme.colors
+    val context = LocalContext.current
     ListItem(
         headlineContent = { Text(entry.subject, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2) },
         supportingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(entry.author, fontSize = 11.sp, color = colors.textTertiary, maxLines = 1)
-                Text(relativeDate(entry.date), fontSize = 11.sp, color = colors.textTertiary)
+                Text(relativeDate(context, entry.date), fontSize = 11.sp, color = colors.textTertiary)
                 if (entry.totalAdditions > 0) Text("+${entry.totalAdditions}", fontSize = 11.sp, color = Color_Add)
                 if (entry.totalDeletions > 0) Text("−${entry.totalDeletions}", fontSize = 11.sp, color = colors.danger)
                 Box(Modifier.weight(1f))
@@ -237,6 +241,7 @@ private fun CommitRow(entry: GitLogEntry, onClick: () -> Unit) {
 @Composable
 private fun CommitDetail(client: CodegClient, rootPath: String, entry: GitLogEntry) {
     val colors = CodegTheme.colors
+    val context = LocalContext.current
     var result by remember(entry.fullHash) { mutableStateOf<Result<String>?>(null) }
     LaunchedEffect(entry.fullHash) { result = runCatching { client.gitShowDiff(rootPath, entry.fullHash) } }
 
@@ -247,7 +252,7 @@ private fun CommitDetail(client: CodegClient, rootPath: String, entry: GitLogEnt
                 if (entry.body.isNotEmpty()) Text(entry.body, fontSize = 13.sp, color = colors.textSecondary)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(entry.author, fontSize = 12.sp, color = colors.textSecondary)
-                    Text(relativeDate(entry.date), fontSize = 12.sp, color = colors.textTertiary)
+                    Text(relativeDate(context, entry.date), fontSize = 12.sp, color = colors.textTertiary)
                     entry.pushed?.let { Icon(if (it) Icons.Rounded.Cloud else Icons.Rounded.CloudOff, null, tint = colors.textTertiary, modifier = Modifier.size(13.dp)) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -275,7 +280,8 @@ private fun CommitDetail(client: CodegClient, rootPath: String, entry: GitLogEnt
     }
 }
 
-private val Color_Add = Color(0xFF85D18F)
+private val Color_Add: Color
+    @Composable @ReadOnlyComposable get() = CodegTheme.colors.success
 
-private fun relativeDate(iso: String): String =
-    runCatching { RelativeTime.compact(OffsetDateTime.parse(iso).toInstant()) }.getOrDefault(iso.take(10))
+private fun relativeDate(context: Context, iso: String): String =
+    runCatching { RelativeTime.compact(context, OffsetDateTime.parse(iso).toInstant()) }.getOrDefault(iso.take(10))

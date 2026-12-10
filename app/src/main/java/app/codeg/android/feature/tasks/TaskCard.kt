@@ -1,5 +1,6 @@
 package app.codeg.android.feature.tasks
 
+import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -48,6 +49,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -92,6 +94,7 @@ fun TaskCard(
     swipe: SwipeActions = SwipeActions(null, null),
 ) {
     val colors = CodegTheme.colors
+    val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     // The moves (and the column they are checked against) as they were when the menu opened.
     var menuMoves by remember { mutableStateOf<CardMoves?>(null) }
@@ -122,7 +125,7 @@ fun TaskCard(
                 TaskStatusChip(task)
             }
             Text(
-                metaLine(task, folderName),
+                metaLine(context, task, folderName),
                 fontSize = 11.sp,
                 color = colors.textTertiary,
                 maxLines = 1,
@@ -227,10 +230,10 @@ private fun RevealButton(action: TaskAction, label: Int, modifier: Modifier, onC
     }
 }
 
-private fun metaLine(task: WorkTask, folderName: String?): String = buildList {
+private fun metaLine(context: Context, task: WorkTask, folderName: String?): String = buildList {
     add("#${task.id}")
     folderName?.let(::add)
-    task.updatedAt?.let { add(RelativeTime.compact(it)) }
+    task.updatedAt?.let { add(RelativeTime.compact(context, it)) }
     if ((task.filesChanged ?: 0) > 0) add("+${task.additions ?: 0} −${task.deletions ?: 0}")
 }.joinToString(" · ")
 
@@ -258,7 +261,7 @@ private fun ExtraLine(task: WorkTask, mergeRank: Int?) {
         live != null -> Triple(live, colors.textSecondary, true)
         task.scheduledAt != null && task.status == WorkTaskStatus.Todo ->
             Triple(stringResource(R.string.board_badge_scheduled, formatInstant(task.scheduledAt)), colors.accent, false)
-        else -> preflightLine(task)?.let { (t, ok) -> Triple(t, if (ok == true) Color(0xFF85D18F) else if (ok == false) colors.danger else colors.textSecondary, false) }
+        else -> preflightLine(task)?.let { (t, ok) -> Triple(t, if (ok == true) colors.success else if (ok == false) colors.danger else colors.textSecondary, false) }
             ?: return
     }
     Text(

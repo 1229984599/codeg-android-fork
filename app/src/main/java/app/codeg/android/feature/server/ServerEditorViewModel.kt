@@ -35,16 +35,33 @@ class ServerEditorViewModel @Inject constructor(
     var test by mutableStateOf<TestState>(TestState.Idle)
         private set
 
+    /** A save that could not be written: the form stays up with why. */
+    var saveError by mutableStateOf(false)
+        private set
+
+    /** The profile as loaded, to tell an untouched form from an edited one. */
+    private var loaded: Snapshot? = null
+
     init {
         if (editingId != null) loadExisting(editingId)
     }
 
-    fun onNameChange(value: String) { name = value }
-    fun onUrlChange(value: String) { url = value }
-    fun onTokenChange(value: String) { token = value }
+    fun onNameChange(value: String) { name = value; saveError = false }
+    fun onUrlChange(value: String) { url = value; saveError = false }
+    fun onTokenChange(value: String) { token = value; saveError = false }
+
+    private data class Snapshot(val name: String, val url: String, val token: String)
+
+    /** Whether leaving now would throw away something typed. */
+    val hasUnsavedChanges: Boolean
+        get() = Snapshot(name, url, token) != (loaded ?: Snapshot("", "", ""))
 
     val canSave: Boolean
-        get() = name.isNotBlank() && url.isNotBlank() && token.isNotBlank()
+        get() = name.isNotBlank() && ServerUrl.problem(url) == null && token.isNotBlank()
+
+    /** An address there is something to dial, and a token to dial with. */
+    val canTest: Boolean
+        get() = ServerUrl.problem(url) == null && token.isNotBlank()
 
     private fun loadExisting(id: String) {
         viewModelScope.launch {
@@ -52,6 +69,7 @@ class ServerEditorViewModel @Inject constructor(
             name = profile.name
             url = profile.baseUrl
             token = repository.token(id).orEmpty()
+            loaded = Snapshot(name, url, token)
         }
     }
 
@@ -69,13 +87,19 @@ class ServerEditorViewModel @Inject constructor(
 
     fun save(onDone: () -> Unit) {
         viewModelScope.launch {
+            saveError = false
             val id = editingId ?: UUID.randomUUID().toString()
             val profile = ServerProfile(
                 id = id,
                 name = name.trim(),
                 baseUrl = CodegClient.normalizeBaseUrl(url),
             )
-            repository.save(profile, token.trim())
+            // A save that did not land must not look like one: the form stays, and the next
+            // tap tries again rather than the server being silently missing from the list.
+            if (!repository.save(profile, token.trim())) {
+                saveError = true
+                return@launch
+            }
             if (editingId == null) repository.select(id)
             onDone()
         }

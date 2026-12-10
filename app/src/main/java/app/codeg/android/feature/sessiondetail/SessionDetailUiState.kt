@@ -68,6 +68,11 @@ data class SessionDetailUiState(
     val isInFlight: Boolean = false,
     val sendStatus: String? = null,
     val notice: String? = null,
+    /**
+     * [notice] is a failure rather than a confirmation. The banner paints the two differently:
+     * "Fork done" and "A turn is already running" are not the same kind of news.
+     */
+    val noticeIsError: Boolean = false,
     /** Set when a failed send returns the user's typed text to the composer (consumed once). */
     val restoreDraft: String? = null,
     val error: String? = null,

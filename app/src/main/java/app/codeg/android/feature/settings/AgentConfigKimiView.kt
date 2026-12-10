@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +69,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val WarnAmber = Color(0xFFF0A030)
-private val SuccessGreen = Color(0xFF4CBC75)
+private val SuccessGreen: Color
+    @Composable @ReadOnlyComposable get() = CodegTheme.colors.success
 
 private data class KimiBanner(val text: String, val isError: Boolean)
 

@@ -18,8 +18,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -33,7 +35,8 @@ import app.codeg.android.R
 import app.codeg.android.core.designsystem.component.CodegTextField
 import app.codeg.android.core.designsystem.theme.CodegTheme
 
-private val Ok = androidx.compose.ui.graphics.Color(0xFF85D18F)
+private val Ok: Color
+    @Composable @ReadOnlyComposable get() = CodegTheme.colors.success
 
 @Composable
 fun VersionControlContent(viewModel: VersionControlViewModel = hiltViewModel()) {

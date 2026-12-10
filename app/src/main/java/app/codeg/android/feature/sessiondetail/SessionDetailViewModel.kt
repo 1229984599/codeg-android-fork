@@ -23,6 +23,8 @@ import app.codeg.android.core.datastore.Bookmark
 import app.codeg.android.core.datastore.BookmarksStore
 import app.codeg.android.core.datastore.DraftStore
 import app.codeg.android.core.datastore.ReadStateStore
+import app.codeg.android.core.datastore.ServerScopedId
+import app.codeg.android.core.notify.TurnNotifier
 import app.codeg.android.core.datastore.SelectorPrefsStore
 import app.codeg.android.core.datastore.ServerProfile
 import app.codeg.android.core.model.AcpEvent
@@ -90,6 +92,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -179,13 +182,18 @@ class SessionDetailViewModel @Inject constructor(
         .map { projectFolders(it.folders) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Messages the user starred (client-only), across conversations; the screen filters by id. */
-    val bookmarks: StateFlow<List<Bookmark>> = bookmarksStore.bookmarks
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** The server this screen's client-local state (draft, bookmarks, read mark) belongs to. */
+    private val _serverId = MutableStateFlow("")
+
+    /** This server's starred messages (client-only); the screen filters them by conversation. */
+    val bookmarks: StateFlow<List<Bookmark>> = combine(bookmarksStore.bookmarks, _serverId) { list, server ->
+        if (server.isEmpty()) emptyList() else list.filter { it.serverId == null || it.serverId == server }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Star/unstar [turnId] in this conversation, remembering [snippet] to show in the list. */
     fun toggleBookmark(turnId: String, snippet: String) {
         val id = conversationId ?: return
+        val server = _serverId.value.takeIf { it.isNotEmpty() } ?: return
         viewModelScope.launch {
             bookmarksStore.toggle(
                 Bookmark(
@@ -194,14 +202,15 @@ class SessionDetailViewModel @Inject constructor(
                     snippet = snippet.trim().take(240),
                     at = System.currentTimeMillis(),
                     conversationTitle = _ui.value.summary?.trimmedTitle,
+                    serverId = server,
                 ),
             )
         }
     }
 
-    /** Take [turnId] out of this conversation's bookmarks (the list's remove). */
+    /** Take [bookmark] out of the bookmarks (the list's remove). */
     fun removeBookmark(bookmark: Bookmark) {
-        viewModelScope.launch { bookmarksStore.remove(bookmark.conversationId, bookmark.turnId) }
+        viewModelScope.launch { bookmarksStore.remove(bookmark.serverId, bookmark.conversationId, bookmark.turnId) }
     }
 
     /**
@@ -216,7 +225,7 @@ class SessionDetailViewModel @Inject constructor(
      * When this conversation was last opened on this device BEFORE this visit (epoch millis), or
      * null when it never was. The transcript opens at the first message newer than that and
      * draws its "new messages" line there ([firstUnreadNodeId]) — so it is read before the visit
-     * is noted, which [init] does at once.
+     * is noted, which [noteVisit] does once the transcript has loaded.
      */
     private val _unreadSince = MutableStateFlow<Long?>(null)
     val unreadSince: StateFlow<Long?> = _unreadSince.asStateFlow()
@@ -230,16 +239,31 @@ class SessionDetailViewModel @Inject constructor(
         draftSaveJob?.cancel()
         draftSaveJob = viewModelScope.launch {
             delay(400)
-            drafts.save(draftKey, text)
+            drafts.save(_serverId.value, draftKey, text)
         }
     }
 
     /** Write the draft out now — on leaving the screen, so a quick exit never loses it. */
     fun flushDraft(text: String) {
         draftSaveJob?.cancel()
+        val server = _serverId.value
         viewModelScope.launch {
-            withContext(NonCancellable) { drafts.save(draftKey, text) }
+            withContext(NonCancellable) { drafts.save(server, draftKey, text) }
         }
+    }
+
+    /**
+     * What the list's unread dot was showing for this conversation before this visit, and the
+     * visit itself. A load that failed leaves the dot alone: nothing was read.
+     */
+    private suspend fun noteVisit(serverId: String, id: Int) {
+        val all = runCatching { readState.lastOpened.first() }.getOrNull() ?: return
+        // Only the first load decides where the transcript opens: a retry must not take the
+        // visit it just recorded for the last one.
+        if (_unreadSince.value == null) {
+            _unreadSince.value = all[ServerScopedId(serverId, id)] ?: all[ServerScopedId("", id)]
+        }
+        readState.markOpened(serverId, id)
     }
 
     /** The server's capabilities as they change (what the screen re-reads [canCreateTasks] on). */
@@ -496,8 +520,9 @@ class SessionDetailViewModel @Inject constructor(
 
             // The stream follows the connection while the screen is up, between turns too:
             // out-of-turn permission cards, another client's turns and late events all arrive
-            // on it. A hidden screen pauses it instead ([setScreenVisible]).
-            override fun shouldReconnect(): Boolean = screenVisible
+            // on it. A hidden screen pauses it instead ([setScreenVisible]) — except while a
+            // turn is in flight, which the notification watch needs the socket for.
+            override fun shouldReconnect(): Boolean = screenVisible || _ui.value.isInFlight
 
             override fun onReconnecting(attempt: Int) {
                 _ui.update { if (it.isInFlight) it.copy(sendStatus = "Reconnecting…") else it }
@@ -523,12 +548,12 @@ class SessionDetailViewModel @Inject constructor(
     init {
         queue.start()
         load()
-        // Restore this conversation's composer draft (client-only) and note the visit for the
-        // list's unread dot. A conversation created later by the first send starts with none.
+        // Restore this conversation's composer draft (client-only). The server it belongs to is
+        // the selected one; `load` confirms it. A conversation created later by the first send
+        // starts with none.
         viewModelScope.launch {
-            _savedDraft.value = drafts.load(draftKey)
-            _unreadSince.value = readState.lastOpened.first()[draftKey]
-            readState.markOpened(draftKey)
+            _serverId.value = repository.selectedProfile.first()?.id.orEmpty()
+            _savedDraft.value = drafts.load(_serverId.value, draftKey)
         }
         // "Waiting for you" for the lists (U11): what this screen's connection is parked on,
         // while it holds one.
@@ -536,6 +561,7 @@ class SessionDetailViewModel @Inject constructor(
             _ui.map(::attentionOf).distinctUntilChanged().collect { (key, kind) -> attention.publish(attentionOwner, key, kind) }
         }
         viewModelScope.launch { capabilities.current.collect { syncAsk() } }
+        watchTurnForNotifications()
     }
 
     /** What this screen tells the lists: the conversation, while a connection is held, and what
@@ -597,6 +623,7 @@ class SessionDetailViewModel @Inject constructor(
             try {
                 val p = repository.selectedProfile.first() ?: throw IllegalStateException("No server selected")
                 profile = p
+                _serverId.value = p.id
                 val token = repository.token(p.id) ?: throw IllegalStateException("Missing token for this server")
                 val c = repository.client(app.codeg.android.core.data.ServerConnection(p, token))
                 serverIdentity = ConnectionIdentity.of(p.id, p.baseUrl, token)
@@ -611,6 +638,7 @@ class SessionDetailViewModel @Inject constructor(
                     // full, which `detail.window == null` then reports.
                     val detail = c.conversationDetail(id, TurnWindow.Tail(INITIAL_TAIL_TURNS))
                     adoptDetail(detail)
+                    noteVisit(p.id, id)
                     resumeAskQuestion(c, id, detail)
                 } else {
                     // New task: load the draft pickers' sources (top-level open folders +
@@ -692,7 +720,7 @@ class SessionDetailViewModel @Inject constructor(
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
         if (client == null) {
-            _ui.update { it.copy(notice = appContext.getString(R.string.resend_no_connection)) }
+            _ui.update { it.copy(notice = appContext.getString(R.string.resend_no_connection), noticeIsError = true) }
             return
         }
         val state = _ui.value
@@ -863,7 +891,7 @@ class SessionDetailViewModel @Inject constructor(
                 }
                 discardOptimistic(userTurn, text, attachments, origin, createdConversation, createdId, notice = null)
             } else {
-                discardOptimistic(userTurn, text, attachments, origin, createdConversation, createdId, notice = e.displayMessage())
+                discardOptimistic(userTurn, text, attachments, origin, createdConversation, createdId, notice = e.displayMessage(), noticeIsError = true)
             }
         }
     }
@@ -1551,13 +1579,64 @@ class SessionDetailViewModel @Inject constructor(
         }
     }
 
-    /** Show or hide the session screen: a hidden one keeps no socket open, and picks the
-     *  stream back up from its cursor when shown again. */
+    /** Show or hide the session screen. A hidden one keeps its socket only while a turn it is
+     *  driving is in flight — that turn is the reason a notification can reach the user at all
+     *  ([TurnWatch]); an idle one closes and picks the stream back up from its cursor when
+     *  shown again. */
     fun setScreenVisible(visible: Boolean) {
         if (visible == screenVisible) return
         screenVisible = visible
-        if (visible) stream.resume() else stream.pause()
+        if (visible) {
+            stream.resume()
+        } else {
+            if (_ui.value.isInFlight) {
+                // Stay on the socket: the turn is still running, and its end is the news.
+            } else {
+                stream.pause()
+            }
+        }
         if (visible) queue.schedule()
+    }
+
+    /**
+     * How the app tells the user about a turn while they are looking elsewhere ([TurnWatch]).
+     * One observation of the state, so the two edges — a turn stopping, a turn being parked on
+     * the user — are each said once, and coming back takes the notification down.
+     */
+    private var notifiedTurn = false
+
+    private fun watchTurnForNotifications() {
+        viewModelScope.launch {
+            var previous: TurnWatch.NotificationState? = null
+            _ui.map { turnNotificationState(it, screenVisible, notifiedTurn) }
+                .distinctUntilChanged()
+                .collect { current ->
+                    val id = conversationId
+                    if (id != null) {
+                        when (val action = TurnWatch.action(previous, current, screenVisible)) {
+                            TurnWatch.Action.Clear -> {
+                                TurnNotifier.clear(id)
+                                notifiedTurn = false
+                            }
+                            is TurnWatch.Action.Post -> {
+                                val title = _ui.value.summary?.trimmedTitle
+                                    ?: appContext.getString(R.string.notify_conversation_fallback, id)
+                                val what = appContext.getString(
+                                    when (action.kind) {
+                                        TurnWatch.Kind.FINISHED -> R.string.notify_turn_finished
+                                        TurnWatch.Kind.FAILED -> R.string.notify_turn_failed
+                                        TurnWatch.Kind.NEEDS_YOU -> R.string.notify_turn_needs_you
+                                    },
+                                )
+                                TurnNotifier.post(id, title, what)
+                                notifiedTurn = true
+                            }
+                            null -> Unit
+                        }
+                    }
+                    previous = current
+                }
+        }
     }
 
     /** The connection the connection-scoped state (async tasks, failures) was last seeded for,
@@ -1930,12 +2009,12 @@ class SessionDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val stopped = try {
                 c.stopAsyncTask(conn, taskId).also { ok ->
-                    if (!ok) _ui.update { it.copy(notice = appContext.getString(R.string.async_task_stop_declined)) }
+                    if (!ok) _ui.update { it.copy(notice = appContext.getString(R.string.async_task_stop_declined), noticeIsError = true) }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _ui.update { it.copy(notice = appContext.getString(R.string.async_task_stop_failed, e.displayMessage())) }
+                _ui.update { it.copy(notice = appContext.getString(R.string.async_task_stop_failed, e.displayMessage()), noticeIsError = true) }
                 false
             }
             done(stopped)
@@ -1980,7 +2059,7 @@ class SessionDetailViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _ui.update { it.copy(notice = e.displayMessage()) }
+                _ui.update { it.copy(notice = e.displayMessage(), noticeIsError = true) }
             }
         }
     }
@@ -2028,7 +2107,7 @@ class SessionDetailViewModel @Inject constructor(
             }
             runCatching { c.disconnect(conn) }
                 .onSuccess { _ui.update { it.copy(notice = appContext.getString(R.string.config_stale_applies_next)) } }
-                .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e else _ui.update { it.copy(notice = e.displayMessage()) } }
+                .onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e else _ui.update { it.copy(notice = e.displayMessage(), noticeIsError = true) } }
         }
     }
 
@@ -2069,7 +2148,7 @@ class SessionDetailViewModel @Inject constructor(
             if (builder != null && builder.applyTerminalFailure(record, label)) emitLiveNow()
         }
         val headline = own.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: label
-        _ui.update { it.copy(notice = appContext.getString(R.string.failure_notice_title, agent.displayName, headline)) }
+        _ui.update { it.copy(notice = appContext.getString(R.string.failure_notice_title, agent.displayName, headline), noticeIsError = true) }
     }
 
     /** The user closed a failure strip: every record it stood for (client-local). */
@@ -2146,7 +2225,7 @@ class SessionDetailViewModel @Inject constructor(
         _ui.update { it.copy(pendingPermission = null) }
         viewModelScope.launch {
             runCatching { client?.respondPermission(conn, pending.requestId, optionId) }
-                .onFailure { e -> _ui.update { it.copy(notice = e.displayMessage(), pendingPermission = pending) } }
+                .onFailure { e -> _ui.update { it.copy(notice = e.displayMessage(), noticeIsError = true, pendingPermission = pending) } }
         }
     }
 
@@ -2156,7 +2235,7 @@ class SessionDetailViewModel @Inject constructor(
         _ui.update { it.copy(pendingQuestion = null) }
         viewModelScope.launch {
             runCatching { client?.answerQuestion(conn, pending.questionId, answer) }
-                .onFailure { e -> _ui.update { it.copy(notice = e.displayMessage(), pendingQuestion = pending) } }
+                .onFailure { e -> _ui.update { it.copy(notice = e.displayMessage(), noticeIsError = true, pendingQuestion = pending) } }
         }
     }
 
@@ -2204,7 +2283,7 @@ class SessionDetailViewModel @Inject constructor(
                             _ui.update { it.copy(notice = appContext.getString(R.string.plan_approval_notes_dropped)) }
                     }
                 }
-                .onFailure { e -> _ui.update { it.copy(notice = e.displayMessage(), pendingPlanApproval = pending) } }
+                .onFailure { e -> _ui.update { it.copy(notice = e.displayMessage(), noticeIsError = true, pendingPlanApproval = pending) } }
             planAnswersInFlight -= 1
             queue.schedule()
         }
@@ -2985,6 +3064,8 @@ class SessionDetailViewModel @Inject constructor(
         createdConversationId: Int?,
         /** Null when a banner already says what went wrong. */
         notice: String?,
+        /** [notice] is a failure: the banner paints it as one. */
+        noticeIsError: Boolean = false,
     ) {
         // A queued message is the queue's to give back: into the composer it would either be
         // dropped (the screen keeps a draft the user is writing) or overtaken by those behind.
@@ -3019,6 +3100,7 @@ class SessionDetailViewModel @Inject constructor(
                 isInFlight = false,
                 sendStatus = null,
                 notice = notice ?: it.notice,
+                noticeIsError = if (notice != null) noticeIsError else it.noticeIsError,
                 // Restore the composer so a failed send never silently loses the user's work —
                 // but don't clobber fresh input the user added during the in-flight window (the
                 // draft guard lives in the screen; attachments are owned here). iOS parity.
@@ -3109,7 +3191,7 @@ class SessionDetailViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { c.renameConversation(id, trimmed) }
                 .onSuccess { repository.notifyConversationsChanged() }
-                .onFailure { e -> _ui.update { it.copy(summary = previous, notice = e.displayMessage()) } }
+                .onFailure { e -> _ui.update { it.copy(summary = previous, notice = e.displayMessage(), noticeIsError = true) } }
         }
     }
 
@@ -3124,7 +3206,7 @@ class SessionDetailViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { c.setPinned(id, pin) }
                 .onSuccess { repository.notifyConversationsChanged() }
-                .onFailure { e -> _ui.update { it.copy(summary = summary, notice = e.displayMessage()) } }
+                .onFailure { e -> _ui.update { it.copy(summary = summary, notice = e.displayMessage(), noticeIsError = true) } }
         }
     }
 
@@ -3136,7 +3218,7 @@ class SessionDetailViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { c.setStatus(id, status.wire) }
                 .onSuccess { repository.notifyConversationsChanged() }
-                .onFailure { e -> _ui.update { it.copy(summary = previous, notice = e.displayMessage()) } }
+                .onFailure { e -> _ui.update { it.copy(summary = previous, notice = e.displayMessage(), noticeIsError = true) } }
         }
     }
 
@@ -3262,6 +3344,7 @@ class SessionDetailViewModel @Inject constructor(
                     it.copy(
                         forkSupported = if (unsupported) false else it.forkSupported,
                         notice = appContext.getString(R.string.fork_failed, e.displayMessage()),
+                        noticeIsError = true,
                     )
                 }
             } finally {
@@ -3315,7 +3398,7 @@ class SessionDetailViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { c.deleteConversation(id) }
                 .onSuccess { repository.notifyConversationsChanged(); onDeleted() }
-                .onFailure { e -> _ui.update { it.copy(notice = e.displayMessage()) } }
+                .onFailure { e -> _ui.update { it.copy(notice = e.displayMessage(), noticeIsError = true) } }
         }
     }
 
@@ -3548,7 +3631,7 @@ class SessionDetailViewModel @Inject constructor(
                     )
                     else -> e.displayMessage()
                 }
-                _ui.update { it.copy(notice = appContext.getString(R.string.ask_convert_failed, why)) }
+                _ui.update { it.copy(notice = appContext.getString(R.string.ask_convert_failed, why), noticeIsError = true) }
             }
         }
     }
@@ -3696,7 +3779,7 @@ class SessionDetailViewModel @Inject constructor(
             }
             list
         } catch (e: Exception) {
-            _ui.update { it.copy(notice = e.displayMessage()) }
+            _ui.update { it.copy(notice = e.displayMessage(), noticeIsError = true) }
             null
         }
     }
@@ -3745,7 +3828,7 @@ class SessionDetailViewModel @Inject constructor(
             // git refuses a branch already checked out by another worktree. Recover
             // the way the web's resolve step would — locate it and open a session there.
             recoverFromWorktreeCheckout(c, branch, root, e)?.let { return it }
-            _ui.update { it.copy(notice = e.displayMessage()) }
+            _ui.update { it.copy(notice = e.displayMessage(), noticeIsError = true) }
             return BranchSwitchOutcome.Failed
         }
         return if (root.id == active.id) {
@@ -3798,7 +3881,7 @@ class SessionDetailViewModel @Inject constructor(
             _ui.update { it.copy(currentBranch = trimmed) }
             true
         } catch (e: Exception) {
-            _ui.update { it.copy(notice = e.displayMessage()) }
+            _ui.update { it.copy(notice = e.displayMessage(), noticeIsError = true) }
             false
         }
     }

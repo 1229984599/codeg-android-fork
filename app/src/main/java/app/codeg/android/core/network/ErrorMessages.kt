@@ -2,14 +2,29 @@ package app.codeg.android.core.network
 
 import android.content.Context
 import app.codeg.android.R
+import app.codeg.android.core.common.AppContext
 import app.codeg.android.core.data.CapabilityState
 import app.codeg.android.core.data.ConnectionChangedException
 import app.codeg.android.core.data.FeatureUnavailableException
 import app.codeg.android.core.model.ProviderEndpointInUseException
 import app.codeg.android.core.model.ProviderInUseException
 
-/** Maps a thrown error (typically an [ApiError]) to a short user-facing message. */
-fun Throwable.displayMessage(): String = when (this) {
+/**
+ * Maps a thrown error to a short user-facing message, in the app's own language.
+ *
+ * Resolves through [AppContext] when the application has been created (it always has, on a
+ * device), and falls back to the English wording in [englishMessage] when it has not — a unit
+ * test, a preview. Keeping the same name and signature as the English-only version it replaced
+ * means every one of the ~100 call sites says the right thing without being touched.
+ */
+fun Throwable.displayMessage(): String =
+    AppContext.orNull()?.let { userMessage(it) } ?: englishMessage()
+
+/**
+ * The English wording, for when there is no context to ask. A log line, a test, the last-resort
+ * fallback behind [displayMessage].
+ */
+fun Throwable.englishMessage(): String = when (this) {
     is ApiError.Unauthorized -> "Invalid or missing token"
     is ApiError.TurnInProgress -> "A turn is already in progress"
     is ApiError.Transport -> detail
@@ -78,20 +93,35 @@ fun Throwable.knownError(): KnownError? {
     }
 }
 
-/** [displayMessage], in the app's own words where it has them. */
-fun Throwable.userMessage(context: Context): String = when (val k = knownError()) {
-    null -> displayMessage()
+/**
+ * [displayMessage], in the app's own words wherever it has them: the refusals this client
+ * names itself ([KnownError]), and the four failures [ApiError] models. A server's own
+ * message is passed through as it came — it is the server's words about its own state, and
+ * there is nothing here to translate them into.
+ */
+fun Throwable.userMessage(context: Context): String {
+    knownError()?.let { return knownErrorMessage(context, it) }
+    return when (this) {
+        is ApiError.Unauthorized -> context.getString(R.string.error_unauthorized)
+        is ApiError.TurnInProgress -> context.getString(R.string.error_turn_in_progress)
+        is ApiError.Transport -> detail.ifBlank { context.getString(R.string.error_network) }
+        is ApiError.Server -> displayText
+        is ApiError.Decoding -> context.getString(R.string.error_decoding)
+        else -> message ?: context.getString(R.string.error_generic)
+    }
+}
+private fun knownErrorMessage(context: Context, known: KnownError): String = when (known) {
     KnownError.ConnectionChanged -> context.getString(R.string.error_server_changed)
     is KnownError.FeatureUnavailable -> context.getString(
-        if (k.versionUnknown) R.string.error_server_version_unconfirmed else R.string.error_feature_unsupported,
+        if (known.versionUnknown) R.string.error_server_version_unconfirmed else R.string.error_feature_unsupported,
     )
     KnownError.NotImplemented -> context.getString(R.string.error_not_implemented)
-    is KnownError.ProviderInUse -> context.getString(R.string.error_provider_in_use, k.agents)
-    is KnownError.ProviderEndpointInUse -> context.getString(R.string.error_provider_endpoint_in_use, k.agents)
-    is KnownError.AcknowledgementRequired -> k.agents?.let { context.getString(R.string.error_acknowledgement_required, it) }
+    is KnownError.ProviderInUse -> context.getString(R.string.error_provider_in_use, known.agents)
+    is KnownError.ProviderEndpointInUse -> context.getString(R.string.error_provider_endpoint_in_use, known.agents)
+    is KnownError.AcknowledgementRequired -> known.agents?.let { context.getString(R.string.error_acknowledgement_required, it) }
         ?: context.getString(R.string.error_acknowledgement_required_generic)
     KnownError.EffectsChanged -> context.getString(R.string.error_effects_changed)
-    is KnownError.IdTaken -> k.id?.let { context.getString(R.string.error_id_taken, it) }
+    is KnownError.IdTaken -> known.id?.let { context.getString(R.string.error_id_taken, it) }
         ?: context.getString(R.string.error_id_taken_generic)
     KnownError.WorkTaskNotFound -> context.getString(R.string.error_work_task_not_found)
     KnownError.WorkTaskEngineDown -> context.getString(R.string.board_engine_down)

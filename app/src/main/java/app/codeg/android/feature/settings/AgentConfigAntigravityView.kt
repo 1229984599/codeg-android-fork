@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -553,7 +554,8 @@ private fun UpgradeLog(lines: List<String>) {
 
 // region Shared bits of the self-contained panels
 
-private val SuccessGreen = Color(0xFF2E9E5B)
+private val SuccessGreen: Color
+    @Composable @ReadOnlyComposable get() = CodegTheme.colors.success
 
 @Composable
 internal fun NoteText(text: String, color: Color = CodegTheme.colors.textTertiary) {

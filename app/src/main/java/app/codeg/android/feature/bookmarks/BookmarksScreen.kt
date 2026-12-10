@@ -1,5 +1,6 @@
 package app.codeg.android.feature.bookmarks
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,6 +107,7 @@ fun BookmarksScreen(
 @Composable
 private fun BookmarkRow(bookmark: Bookmark, onOpen: () -> Unit, onRemove: () -> Unit) {
     val colors = CodegTheme.colors
+    val context = LocalContext.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -131,7 +134,7 @@ private fun BookmarkRow(bookmark: Bookmark, onOpen: () -> Unit, onRemove: () -> 
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(RelativeTime.compact(Instant.ofEpochMilli(bookmark.at)), fontSize = 12.sp, color = colors.textTertiary)
+            Text(RelativeTime.compact(context, Instant.ofEpochMilli(bookmark.at)), fontSize = 12.sp, color = colors.textTertiary)
         }
         IconButton(onClick = onRemove) {
             Icon(

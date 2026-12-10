@@ -41,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,12 +52,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
 import app.codeg.android.R
 import app.codeg.android.core.designsystem.component.CodeBlock
@@ -73,7 +77,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-private val SuccessGreen = Color(0xFF85D18F)
+private val SuccessGreen: Color
+    @Composable @ReadOnlyComposable get() = CodegTheme.colors.success
 
 /**
  * A collapsible card for a single tool call. Port of iOS `ToolCallCard`. codeg's own delegation
@@ -108,9 +113,13 @@ private fun PlainToolCallCard(vm: ToolCallVM, modifier: Modifier, nested: Boolea
     // composer asks about it.
     LaunchedEffect(live.awaiting) { if (live.awaiting && hasBody) expanded = true }
 
+    // How the call stands, in words as well as in the icon's colour: a screen reader gets
+    // nothing from a spinner or a red triangle, and the state is the point of the row.
+    val stateLabel = stringResource(toolStateLabel(vm, live.awaiting))
     Column(
         modifier
             .fillMaxWidth()
+            .semantics { stateDescription = stateLabel }
             .clip(RoundedCornerShape(10.dp))
             .background(if (nested) Color.Transparent else colors.bgElevated.copy(alpha = 0.5f))
             .border(0.5.dp, colors.hairline, RoundedCornerShape(10.dp)),
@@ -611,9 +620,17 @@ private fun PlainToolGroupCard(
     // and keeps that member in view folded, so the step under question is never hidden.
     val awaited = items.firstOrNull { liveToolStep(it, activityLive).awaiting }
 
+    // The group's own reading of how it stands, for the same reason a single card carries one.
+    val groupState = when {
+        awaited != null -> stringResource(R.string.tool_state_waiting)
+        streaming -> stringResource(R.string.tool_state_running)
+        errorCount > 0 -> stringResource(R.string.tool_state_failed)
+        else -> stringResource(R.string.tool_state_done)
+    }
     Column(
         modifier
             .fillMaxWidth()
+            .semantics { stateDescription = groupState }
             .clip(RoundedCornerShape(10.dp))
             .background(colors.bgElevated.copy(alpha = 0.5f))
             .border(0.5.dp, colors.hairline, RoundedCornerShape(10.dp)),
@@ -669,8 +686,20 @@ private fun PlainToolGroupCard(
     }
 }
 
-/** Bucket → glyph (shared by the tool card and the timeline marker). */
-fun bucketIcon(bucket: ToolKindBucket): ImageVector = when (bucket) {
+/**
+ * How a call's state reads to a screen reader. Waiting on the user outranks the tool's own
+ * state: a call that finished its work and is now parked on an approval is, to the reader,
+ * waiting for them.
+ */
+@StringRes
+internal fun toolStateLabel(vm: ToolCallVM, awaiting: Boolean): Int = when {
+    awaiting -> R.string.tool_state_waiting
+    vm.state == ToolCallState.RUNNING || vm.state == ToolCallState.INPUT_STREAMING -> R.string.tool_state_running
+    vm.state == ToolCallState.ERROR -> R.string.tool_state_failed
+    else -> R.string.tool_state_done
+}
+
+/** Bucket → glyph (shared by the tool card and the timeline marker). */fun bucketIcon(bucket: ToolKindBucket): ImageVector = when (bucket) {
     ToolKindBucket.READ -> Icons.Rounded.Description
     ToolKindBucket.EDIT -> Icons.Rounded.Edit
     ToolKindBucket.SEARCH -> Icons.Rounded.Search

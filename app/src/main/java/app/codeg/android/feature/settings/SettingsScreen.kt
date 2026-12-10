@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
@@ -102,11 +103,17 @@ private enum class SettingsLeaf(@StringRes val titleRes: Int, val icon: ImageVec
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     val colors = CodegTheme.colors
-    var leaf by remember { mutableStateOf<SettingsLeaf?>(null) }
-    // A second level beneath the Agents leaf: the per-agent config editor.
-    var agentDetail by remember { mutableStateOf<AgentType?>(null) }
+    // Held by name rather than by value: an enum instance is not something `rememberSaveable`
+    // can put in a Bundle, and a rotation dropping the reader back to the root — or out of the
+    // agent they were editing — is what this is here to stop.
+    var leafName by rememberSaveable { mutableStateOf<String?>(null) }
+    var agentWire by rememberSaveable { mutableStateOf<String?>(null) }
+    val leaf = leafName?.let { name -> SettingsLeaf.entries.firstOrNull { it.name == name } }
+    val agentDetail = agentWire?.let { AgentType.fromWire(it) }
     val inAgentDetail = leaf == SettingsLeaf.AGENTS && agentDetail != null
-    BackHandler(enabled = leaf != null) { if (inAgentDetail) agentDetail = null else leaf = null }
+    BackHandler(enabled = leaf != null) {
+        if (inAgentDetail) agentWire = null else leafName = null
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -115,15 +122,17 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             TopAppBar(
                 title = {
                     val title = when {
-                        inAgentDetail -> agentDetail!!.displayName
-                        leaf != null -> stringResource(leaf!!.titleRes)
+                        inAgentDetail -> agentDetail.displayName
+                        leaf != null -> stringResource(leaf.titleRes)
                         else -> stringResource(R.string.tab_settings)
                     }
                     Text(title)
                 },
                 navigationIcon = {
-                    if (leaf != null) IconButton(onClick = { if (inAgentDetail) agentDetail = null else leaf = null }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = colors.textPrimary)
+                    if (leaf != null) {
+                        IconButton(onClick = { if (inAgentDetail) agentWire = null else leafName = null }) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = colors.textPrimary)
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, titleContentColor = colors.textPrimary),
@@ -132,7 +141,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (leaf) {
-                null -> SettingsRoot(onSelect = { leaf = it; agentDetail = null })
+                null -> SettingsRoot(onSelect = { leafName = it.name; agentWire = null })
                 SettingsLeaf.APPEARANCE -> AppearanceSettings(viewModel)
                 SettingsLeaf.LANGUAGE -> LanguageContent()
                 SettingsLeaf.ABOUT -> AboutScreen(viewModel)
@@ -143,13 +152,13 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 SettingsLeaf.OPEN_SOURCE_LICENSES -> OpenSourceLicensesScreen()
                 SettingsLeaf.MCP -> McpContent()
                 SettingsLeaf.AGENTS ->
-                    if (agentDetail == null) AgentsContent(onOpen = { agentDetail = it })
-                    else AgentDetailContent(agentDetail!!, onClose = { agentDetail = null })
+                    if (agentDetail == null) AgentsContent(onOpen = { agentWire = it.wire })
+                    else AgentDetailContent(agentDetail, onClose = { agentWire = null })
                 SettingsLeaf.SKILLS -> SkillsContent()
                 SettingsLeaf.EXPERTS -> ExpertsContent()
                 SettingsLeaf.CHAT_CHANNELS -> ChatChannelsContent()
                 SettingsLeaf.VERSION_CONTROL -> VersionControlContent()
-                else -> ComingSoon(leaf!!.titleRes)
+                else -> ComingSoon(leaf.titleRes)
             }
         }
     }

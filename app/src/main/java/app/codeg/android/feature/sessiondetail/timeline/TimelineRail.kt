@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +60,8 @@ import app.codeg.android.feature.sessiondetail.rendering.ToolWarning
 import app.codeg.android.feature.sessiondetail.rendering.ToolKindBucket
 import app.codeg.android.feature.sessiondetail.rendering.bucketIcon
 
-private val SuccessGreen = Color(0xFF85D18F)
+private val SuccessGreen: Color
+    @Composable @ReadOnlyComposable get() = CodegTheme.colors.success
 
 /** Structural metrics for the timeline rail. Port of the iOS `TimelineMetrics`. */
 object TimelineMetrics {

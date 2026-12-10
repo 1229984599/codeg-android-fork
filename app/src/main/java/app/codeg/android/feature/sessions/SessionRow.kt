@@ -1,5 +1,6 @@
 package app.codeg.android.feature.sessions
 
+import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,6 +49,7 @@ import app.codeg.android.core.model.BranchTagSetting
 import app.codeg.android.core.model.ConversationSummary
 import app.codeg.android.core.model.ConversationTag
 import app.codeg.android.feature.tags.RowTagChips
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 
 /**
@@ -94,6 +96,7 @@ fun SessionRow(
 ) {
     val hasMenu = onTogglePin != null || onMove != null || onEditTags != null || onMarkRead != null
     val colors = CodegTheme.colors
+    val context = LocalContext.current
     // Only a running session can be parked on the user.
     val awaiting = LocalAttention.current[conversation.id]?.takeIf { conversation.status.isLive }
     var menuOpen by remember { mutableStateOf(false) }
@@ -197,7 +200,7 @@ fun SessionRow(
                         )
                     }
                     Text(
-                        text = RelativeTime.compact(conversation.updatedAt),
+                        text = RelativeTime.compact(context, conversation.updatedAt),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textTertiary,
                     )

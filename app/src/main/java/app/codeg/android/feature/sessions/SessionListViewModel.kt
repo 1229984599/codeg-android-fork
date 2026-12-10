@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.codeg.android.R
 import app.codeg.android.core.data.ServerRepository
 import app.codeg.android.core.datastore.ReadStateStore
+import app.codeg.android.core.datastore.ServerScopedId
 import app.codeg.android.core.datastore.ServerProfile
 import app.codeg.android.core.datastore.TagFilterStore
 import app.codeg.android.core.model.BranchTagSetting
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -57,19 +59,27 @@ class SessionListViewModel @Inject constructor(
     private val _ui = MutableStateFlow(SessionListUiState())
     val ui: StateFlow<SessionListUiState> = _ui.asStateFlow()
 
-    /** conversationId → last time this device opened it; drives the list's unread dot. */
-    val lastOpened: StateFlow<Map<Int, Long>> = readState.lastOpened
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    /** The selected server's `conversationId → last time this device opened it`; drives the unread dot. */
+    val lastOpened: StateFlow<Map<Int, Long>> = combine(readState.lastOpened, repository.selectedProfile) { all, profile ->
+        val id = profile?.id ?: return@combine emptyMap()
+        buildMap {
+            all.forEach { (key, at) ->
+                // A visit recorded before servers were told apart counts for this one too.
+                if (key.serverId == id || key.serverId.isEmpty()) put(key.conversationId, at)
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Clear a row's unread dot without opening the conversation. */
     fun markRead(conversation: ConversationSummary) {
-        viewModelScope.launch { readState.markOpened(conversation.id) }
+        viewModelScope.launch { readState.markOpened(profileId.orEmpty(), conversation.id) }
     }
 
     /** Clear every unread dot at once. */
     fun markAllRead(ids: Collection<Int>) {
         if (ids.isEmpty()) return
-        viewModelScope.launch { readState.markOpened(ids) }
+        val server = profileId.orEmpty()
+        viewModelScope.launch { readState.markOpened(ids.map { ServerScopedId(server, it) }) }
     }
 
     /**

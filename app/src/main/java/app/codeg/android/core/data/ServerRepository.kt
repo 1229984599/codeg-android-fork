@@ -74,11 +74,16 @@ class ServerRepository @Inject constructor(
     suspend fun token(id: String): String? =
         withContext(dispatchers.io) { secretStore.get(id) }
 
-    /** Save (insert/replace) a profile and its token. */
-    suspend fun save(profile: ServerProfile, token: String) {
+    /**
+     * Save (insert/replace) a profile and its token. False when the profile list could not be
+     * written — the token is then rolled back so the two never disagree about a server.
+     */
+    suspend fun save(profile: ServerProfile, token: String): Boolean {
         withContext(dispatchers.io) { secretStore.put(profile.id, token) }
-        serverStore.upsert(profile)
+        val stored = serverStore.upsert(profile)
+        if (!stored) withContext(dispatchers.io) { secretStore.remove(profile.id) }
         tokenRevision.update { it + 1 }
+        return stored
     }
 
     suspend fun delete(id: String) {

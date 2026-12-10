@@ -134,7 +134,12 @@ fun MainShell(appViewModel: AppViewModel, servers: List<ServerProfile>) {
     val wide = configuration.screenWidthDp >= 720
     // Wide enough for the session list to stay beside an open session: its detail routes show
     // both panes (see [SessionPane]).
-    val twoPane = configuration.screenWidthDp >= 840
+    //
+    // BOTH dimensions, because width alone reads a landscape phone as a tablet: 900×400dp has
+    // the width to split and not the height to survive the split — a detail pane 400dp tall
+    // loses most of the transcript the moment the keyboard comes up. A syllable of landscape
+    // tablet (1280×800) and a portrait one (800×1280) both clear it.
+    val twoPane = configuration.screenWidthDp >= 840 && configuration.screenHeightDp >= 600
 
     // Scroll-driven bottom bar: scrolling up (reading further down the list) slides
     // the bar off the bottom edge and collapses the New Task FAB to just "+";

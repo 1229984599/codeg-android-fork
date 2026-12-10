@@ -1,5 +1,6 @@
 package app.codeg.android.feature.projects
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -177,6 +179,7 @@ fun ProjectListScreen(
 @Composable
 private fun FolderRow(folder: FolderDetail, running: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = CodegTheme.colors
+    val context = LocalContext.current
     val tile = colorFromHex(folder.color) ?: colors.accent
     Row(
         modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -194,7 +197,7 @@ private fun FolderRow(folder: FolderDetail, running: Int, modifier: Modifier = M
         if (running > 0) {
             RunningPill(running)
         } else {
-            folder.lastOpenedAt?.let { Text(RelativeTime.compact(it), fontSize = 11.sp, color = colors.textTertiary) }
+            folder.lastOpenedAt?.let { Text(RelativeTime.compact(context, it), fontSize = 11.sp, color = colors.textTertiary) }
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(18.dp))
     }

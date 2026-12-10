@@ -320,7 +320,7 @@ private fun FilesSection(files: List<WorkTaskChangedFile>?, onOpen: (String?) ->
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(f.file, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = colors.textPrimary, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("+${f.additions}", fontSize = 12.sp, color = Color(0xFF85D18F))
+                        Text("+${f.additions}", fontSize = 12.sp, color = colors.success)
                         Text("−${f.deletions}", fontSize = 12.sp, color = colors.danger)
                     }
                 }

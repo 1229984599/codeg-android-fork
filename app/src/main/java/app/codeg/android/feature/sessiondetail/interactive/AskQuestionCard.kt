@@ -54,6 +54,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.codeg.android.R
@@ -82,6 +83,9 @@ fun AskQuestionCard(
     /** The soft keyboard is up: a question that has just arrived folds to its header row, as
      *  the other blocking cards' bodies do. The header's own toggle still opens it. */
     keyboardUp: Boolean = false,
+    /** How tall the question list may get, as the screen works out from what the keyboard
+     *  left. */
+    maxBodyHeight: Dp = 360.dp,
 ) {
     val colors = CodegTheme.colors
     val selections = remember(questions) { mutableStateMapOf<String, Set<String>>() }
@@ -145,7 +149,7 @@ fun AskQuestionCard(
         if (collapsed) return@Column
 
         Column(
-            Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+            Modifier.heightIn(max = maxBodyHeight).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             for (q in questions) {

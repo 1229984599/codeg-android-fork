@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.codeg.android.R
@@ -66,6 +67,8 @@ fun PlanApprovalCard(
     modifier: Modifier = Modifier,
     /** The soft keyboard is up: the plan folds to a line (see [rememberBlockingBody]). */
     keyboardUp: Boolean = false,
+    /** How tall the plan may get, as the screen works out from what the keyboard left. */
+    maxBodyHeight: Dp = 320.dp,
 ) {
     val colors = CodegTheme.colors
     val plan = planMarkdown.trim()
@@ -108,7 +111,7 @@ fun PlanApprovalCard(
         if (plan.isEmpty()) {
             Text(stringResource(R.string.plan_approval_empty), fontSize = 13.sp, color = colors.textTertiary)
         } else if (bodyOpen.value) {
-            Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = maxBodyHeight).verticalScroll(rememberScrollState())) {
                 MarkdownContent(plan)
             }
         } else {

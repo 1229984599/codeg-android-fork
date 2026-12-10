@@ -32,6 +32,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
@@ -250,7 +253,7 @@ private suspend fun LazyListState.followToEnd() {
  * ACP connection, streams the reply, and reconciles against the server transcript
  * on completion. Port of the iOS `SessionDetailView`.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SessionDetailScreen(
     onBack: () -> Unit,
@@ -895,8 +898,19 @@ fun SessionDetailScreen(
             // they leave the transcript nowhere to go. So while a card asks something the
             // advisory strips fold into one row ([ComposerFoldRow]), and the card's own body
             // folds while the keyboard is up.
-            val keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            //
+            // `isImeVisible` rather than `ime.getBottom() > 0`: the bottom bar sits under an
+            // `imePadding()`, and whether the raw inset still reaches this composable depends on
+            // what the Scaffold and the window have consumed. Reading the inset's size made the
+            // fold fail on exactly the screens that needed it — the card stayed at its full
+            // height with the keyboard up and the transcript was gone.
+            val keyboardUp = WindowInsets.isImeVisible
             val blocking = ui.pendingPermission != null || ui.pendingQuestion != null || ui.pendingPlanApproval != null
+            // A card's body is capped against the room that is actually left, not a fixed 360dp
+            // that a phone with a keyboard up does not have. The composer needs its own share
+            // back; a card that takes the whole screen answers nothing.
+            val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+            val cardBodyMax = if (keyboardUp) screenHeight * 0.22f else screenHeight * 0.40f
             // Remembered per request: a new card starts folded, and the choice survives a rotation.
             var stripsFolded by rememberSaveable(
                 ui.pendingPermission?.requestId,
@@ -950,6 +964,7 @@ fun SessionDetailScreen(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         queued = p.queued,
                         keyboardUp = keyboardUp,
+                        maxBodyHeight = cardBodyMax,
                     )
                 }
                 ui.pendingQuestion?.let { q ->
@@ -960,6 +975,7 @@ fun SessionDetailScreen(
                         onSkip = viewModel::dismissQuestion,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         keyboardUp = keyboardUp,
+                        maxBodyHeight = cardBodyMax,
                     )
                 }
                 ui.pendingPlanApproval?.let { p ->
@@ -968,6 +984,7 @@ fun SessionDetailScreen(
                         onAnswer = viewModel::answerPlanApproval,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         keyboardUp = keyboardUp,
+                        maxBodyHeight = cardBodyMax,
                     )
                 }
                 // Opened from a to-do: say who drives it, and what chatting here does to it.

@@ -5,11 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import app.codeg.android.R
 import app.codeg.android.core.datastore.LocalAppSettings
@@ -53,6 +56,12 @@ private val SuccessGreen: Color
  * horizontally-scrollable monospaced body. Long blocks collapse at
  * [collapseAfter] lines with a "Show N more lines" toggle. Dependency-free (no
  * syntax highlighting), matching the iOS `CodeBlockView`.
+ *
+ * A line count is not a height, and this is the difference that filled the screen: with wrapping
+ * on, twenty lines of shell are a hundred and twenty rendered lines, and a block that is only
+ * "twenty lines" of an agent's command takes the whole viewport with the transcript behind it.
+ * [maxBodyHeight] is the real budget — the body scrolls inside it — so a block is bounded by the
+ * room it has rather than by how many newlines the agent happened to type.
  */
 @Composable
 fun CodeBlock(
@@ -60,6 +69,7 @@ fun CodeBlock(
     modifier: Modifier = Modifier,
     language: String? = null,
     collapseAfter: Int = 20,
+    maxBodyHeight: Dp = 260.dp,
 ) {
     val colors = CodegTheme.colors
     val wrap = LocalAppSettings.current.codeWrap
@@ -95,6 +105,10 @@ fun CodeBlock(
         Row(
             Modifier
                 .fillMaxWidth()
+                // The viewport, not the content: whatever the block holds, it takes at most
+                // this much of the screen and scrolls the rest. The toggle below stays put.
+                .heightIn(max = maxBodyHeight)
+                .verticalScroll(rememberScrollState())
                 // Wrap mode folds a long line onto the next instead of scrolling sideways.
                 .then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
                 .padding(horizontal = 10.dp, vertical = 8.dp),

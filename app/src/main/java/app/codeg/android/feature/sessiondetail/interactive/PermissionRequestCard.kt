@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.codeg.android.R
@@ -63,6 +64,9 @@ fun PermissionRequestCard(
     queued: Int = 0,
     /** The soft keyboard is up: the body folds to a line (see [rememberBlockingBody]). */
     keyboardUp: Boolean = false,
+    /** How tall the body may get. The screen passes what is left after the keyboard;
+     *  the default is for a preview with no screen to ask. */
+    maxBodyHeight: Dp = 300.dp,
 ) {
     val colors = CodegTheme.colors
     var submitting by remember(parsed.jsonPreview) { mutableStateOf<String?>(null) }
@@ -143,7 +147,7 @@ fun PermissionRequestCard(
         if (bodyOpen.value) {
             val scrolls = permissionBodyScrolls(parsed, grants.isNotEmpty())
             Column(
-                modifier = if (scrolls) Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()) else Modifier,
+                modifier = if (scrolls) Modifier.heightIn(max = maxBodyHeight).verticalScroll(rememberScrollState()) else Modifier,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PermissionBody(parsed)

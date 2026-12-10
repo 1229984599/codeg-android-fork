@@ -377,7 +377,7 @@ internal fun isEmptySearchResult(
 @Composable
 private fun CodexScriptBody(input: String) {
     val script = CodexCodeMode.parseScript(ToolDerive.effectiveArgs(ToolDerive.parseJson(input)))
-    if (script != null) CodeBlock(code = script.source, language = "javascript")
+    if (script != null) CodeBlock(code = script.source, language = "javascript", collapseAfter = 8)
     else StructuredJsonView(input)
 }
 
@@ -387,8 +387,11 @@ private fun BashInputBody(input: String) {
     val args = ToolDerive.effectiveArgs(parsed)
     val cmd = args?.str("command") ?: args?.str("cmd") ?: args?.str("script")
     when {
-        cmd != null -> CodeBlock(code = cmd, language = "bash")
-        parsed == null -> CodeBlock(code = input, language = "bash")
+        // Eight lines, not twenty: a command is read to see WHAT is running, not to be read
+        // through. A generated shell snippet is easily forty wrapped lines, and the default
+        // twenty let one fill the viewport from the moment the card auto-expanded on RUNNING.
+        cmd != null -> CodeBlock(code = cmd, language = "bash", collapseAfter = 8)
+        parsed == null -> CodeBlock(code = input, language = "bash", collapseAfter = 8)
         else -> StructuredJsonView(input)
     }
 }

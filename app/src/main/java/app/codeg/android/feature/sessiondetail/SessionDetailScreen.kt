@@ -271,9 +271,11 @@ fun SessionDetailScreen(
     // What the top bar has room for (see [EXPANDED_TOP_BAR_WIDTH_DP]).
     val compactTopBar = LocalConfiguration.current.screenWidthDp < EXPANDED_TOP_BAR_WIDTH_DP
     var draft by rememberSaveable { mutableStateOf("") }
-    var showInsert by remember { mutableStateOf(false) }
-    var showOptions by remember { mutableStateOf(false) }
-    var showFullComposer by remember { mutableStateOf(false) }
+    // Remembered across a rotation: a sheet or a panel the reader opened is still what they were
+    // looking at, and closing it under them mid-sentence is the screen's doing, not theirs.
+    var showInsert by rememberSaveable { mutableStateOf(false) }
+    var showOptions by rememberSaveable { mutableStateOf(false) }
+    var showFullComposer by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     // In-conversation find: a small bar over the transcript; matches its own text.
@@ -282,8 +284,8 @@ fun SessionDetailScreen(
     var findPos by remember { mutableIntStateOf(0) }
     // Back closes the find bar first, as it would a dialog; a second back leaves the session.
     BackHandler(enabled = showFind) { showFind = false; findQuery = "" }
-    var showBookmarks by remember { mutableStateOf(false) }
-    var showDetails by remember { mutableStateOf(false) }
+    var showBookmarks by rememberSaveable { mutableStateOf(false) }
+    var showDetails by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     // Keep the screen awake while a turn runs, when the reader asked for it.
     val appSettings = LocalAppSettings.current
@@ -636,7 +638,7 @@ fun SessionDetailScreen(
         }
         viewModel.consumeScrollToTurn()
     }
-    var showNav by remember { mutableStateOf(false) }
+    var showNav by rememberSaveable { mutableStateOf(false) }
     // A row a fold action wants in view, scrolled to once the fold has drawn it.
     var pendingScroll by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(nodes, pendingScroll) {

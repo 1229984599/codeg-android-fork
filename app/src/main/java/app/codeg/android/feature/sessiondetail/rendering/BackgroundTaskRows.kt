@@ -111,7 +111,7 @@ fun BackgroundTaskRowCard(
                     val polled = pluralStringResource(R.plurals.bg_task_polled, row.pollCount, row.pollCount)
                     Text(
                         "×${row.pollCount}",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         lineHeight = 14.sp,
                         color = colors.textTertiary,
                         maxLines = 1,

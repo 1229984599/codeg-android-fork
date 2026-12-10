@@ -147,7 +147,7 @@ private fun TabStrip(active: MentionTab, counts: Map<MentionTab, Int>, onSelect:
                 )
                 val count = counts[tab] ?: 0
                 if (count > 0) {
-                    Text("$count", fontSize = 11.sp, lineHeight = 14.sp, color = colors.textTertiary)
+                    Text("$count", fontSize = 12.sp, lineHeight = 16.sp, color = colors.textTertiary)
                 }
             }
         }

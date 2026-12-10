@@ -435,7 +435,7 @@ fun AgentOptionsSheet(
 private fun AgentPickerSection(agents: List<AgentChoice>, selected: AgentType, onSelect: (AgentType) -> Unit) {
     val colors = CodegTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.agentopts_agent_section), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textTertiary)
+        Text(stringResource(R.string.agentopts_agent_section), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textTertiary)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(agents, key = { it.type.wire }) { choice ->
                 val agent = choice.type
@@ -457,7 +457,7 @@ private fun AgentPickerSection(agents: List<AgentChoice>, selected: AgentType, o
                     }
                     Text(
                         choice.label,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (isSelected) colors.textPrimary else colors.textSecondary,
                         maxLines = 1,
@@ -481,7 +481,7 @@ private fun WorkspaceSection(
 ) {
     val colors = CodegTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.agentopts_workspace), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textTertiary)
+        Text(stringResource(R.string.agentopts_workspace), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textTertiary)
         OptionGroup {
             if (ui.isDraftEditable) FolderMenuRow(ui, onSelectFolder) else FolderReadOnlyRow(ui)
             GroupDivider()
@@ -512,7 +512,7 @@ private fun FolderMenuRow(ui: SessionDetailUiState, onSelectFolder: (FolderDetai
                     text = {
                         Column {
                             Text(f.name, fontSize = 14.sp, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(f.path, fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(f.path, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
                     leadingIcon = { Icon(Icons.Rounded.Folder, null, tint = if (f.id == ui.selectedFolderId) colors.accent else colors.textTertiary, modifier = Modifier.size(18.dp)) },
@@ -555,7 +555,7 @@ private fun BranchRow(current: String?, isBusy: Boolean, onClick: () -> Unit) {
             Text(stringResource(R.string.agentopts_branch), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = colors.textPrimary)
             Text(
                 current ?: stringResource(R.string.agentopts_select_branch),
-                fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.textTertiary, modifier = Modifier.size(18.dp))
@@ -564,7 +564,7 @@ private fun BranchRow(current: String?, isBusy: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun PathLine(path: String) {
-    Text(path, fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = CodegTheme.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(path, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = CodegTheme.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 // endregion
@@ -719,7 +719,7 @@ private fun NewBranchInline(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                current?.let { Text(stringResource(R.string.branch_from, it), fontSize = 11.sp, color = colors.textTertiary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis) } ?: Box(Modifier.weight(1f))
+                current?.let { Text(stringResource(R.string.branch_from, it), fontSize = 12.sp, color = colors.textTertiary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis) } ?: Box(Modifier.weight(1f))
                 TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel), color = colors.textSecondary) }
             }
         }
@@ -750,7 +750,7 @@ private fun BranchRowItem(
         Icon(Icons.AutoMirrored.Rounded.AltRoute, null, tint = if (occupied) colors.textTertiary else colors.accent, modifier = Modifier.size(16.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(display, fontSize = 13.sp, fontFamily = FontFamily.Monospace, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (occupied) Text(stringResource(R.string.branch_occupied), fontSize = 11.sp, color = colors.textTertiary)
+            if (occupied) Text(stringResource(R.string.branch_occupied), fontSize = 12.sp, color = colors.textTertiary)
         }
         when {
             switching -> CircularProgressIndicator(color = colors.accent, modifier = Modifier.size(16.dp))
@@ -761,7 +761,7 @@ private fun BranchRowItem(
 
 @Composable
 private fun BranchSectionLabel(text: String) {
-    Text(text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = CodegTheme.colors.textTertiary, modifier = Modifier.padding(top = 6.dp, start = 4.dp, bottom = 2.dp))
+    Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = CodegTheme.colors.textTertiary, modifier = Modifier.padding(top = 6.dp, start = 4.dp, bottom = 2.dp))
 }
 
 // endregion
@@ -781,7 +781,7 @@ private val SessionSetting.applyKey: String
 private fun SettingLabel(setting: SessionSetting) {
     Text(
         if (setting.target == SelectorKey.Mode) stringResource(R.string.agentopts_mode) else setting.title.uppercase(),
-        fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = CodegTheme.colors.textTertiary,
+        fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = CodegTheme.colors.textTertiary,
     )
 }
 
@@ -968,7 +968,7 @@ private const val HEADER_ITEMS = 2
 private fun OptionGroupHeader(name: String, modifier: Modifier = Modifier) {
     Text(
         name,
-        fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = CodegTheme.colors.textTertiary,
+        fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = CodegTheme.colors.textTertiary,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 2.dp),
     )
@@ -1077,7 +1077,7 @@ private fun OptionRow(
                     // Sized to its text, so a long model name wraps instead of squeezing it away.
                     Text(
                         stringResource(R.string.agentopts_recommended),
-                        fontSize = 10.sp, fontWeight = FontWeight.Medium, color = colors.textSecondary,
+                        fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colors.textSecondary,
                         maxLines = 1, softWrap = false,
                         modifier = Modifier
                             .border(0.5.dp, colors.surfaceStroke, RoundedCornerShape(50))

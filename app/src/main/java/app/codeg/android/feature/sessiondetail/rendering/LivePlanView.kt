@@ -51,7 +51,7 @@ fun LivePlanView(entries: List<PlanEntry>, modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Rounded.Checklist, null, tint = colors.textSecondary, modifier = Modifier.size(15.dp))
             Text(stringResource(R.string.liveplan_title), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary, modifier = Modifier.weight(1f))
-            Text("$done/${entries.size}", fontSize = 11.sp, color = colors.textTertiary)
+            Text("$done/${entries.size}", fontSize = 12.sp, color = colors.textTertiary)
         }
         for (entry in entries) PlanRow(entry)
     }
@@ -80,7 +80,7 @@ private fun PlanRow(entry: PlanEntry) {
         if (entry.normalizedPriority == PlanEntry.Priority.HIGH) {
             Text(
                 stringResource(R.string.liveplan_priority_high),
-                fontSize = 9.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.danger,
                 modifier = Modifier

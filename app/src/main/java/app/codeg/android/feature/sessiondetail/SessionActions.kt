@@ -15,16 +15,13 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,12 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.codeg.android.R
-import app.codeg.android.core.common.RelativeTime
-import app.codeg.android.core.designsystem.component.AgentAvatar
 import app.codeg.android.core.designsystem.component.statusColor
 import app.codeg.android.core.designsystem.component.statusLabel
 import app.codeg.android.core.designsystem.theme.CodegTheme
@@ -51,10 +44,9 @@ import app.codeg.android.feature.tags.TagPickerSheet
 
 /**
  * The session detail toolbar's overflow menu: Rename / Pin / Session Details /
- * Change Status / Delete. Mirrors iOS `SessionActionsMenu` + `SessionDetailsSheet`.
- * Only shown once the session is server-linked and its summary has loaded.
+ * Change Status / Delete. Mirrors iOS `SessionActionsMenu`; the details live in
+ * [SessionDetailsSheet]. Only shown once the session is server-linked and its summary has loaded.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionActionsMenu(
     ui: SessionDetailUiState,
@@ -62,13 +54,17 @@ fun SessionActionsMenu(
     onDeleted: () -> Unit,
     onManageTags: (() -> Unit)? = null,
     onOpenConversation: ((Int) -> Unit)? = null,
+    /** Open [SessionDetailsSheet] — the screen owns it, so the top bar's title opens it too. */
+    onOpenDetails: () -> Unit,
+    /** Open the conversation's bookmarked messages. Set where the top bar has no room for its
+     *  own bookmark icon (a phone); null where the icon is there. */
+    onOpenBookmarks: (() -> Unit)? = null,
 ) {
     val colors = CodegTheme.colors
     val summary = ui.summary ?: return
     var menu by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
     var showStatus by remember { mutableStateOf(false) }
-    var showDetails by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var showMove by remember { mutableStateOf(false) }
     var showTags by remember { mutableStateOf(false) }
@@ -86,7 +82,13 @@ fun SessionActionsMenu(
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.sessionactions_rename)) }, onClick = { menu = false; showRename = true })
             DropdownMenuItem(text = { Text(if (summary.isPinned) stringResource(R.string.sessionactions_unpin) else stringResource(R.string.sessionactions_pin)) }, onClick = { menu = false; viewModel.togglePin() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.sessionactions_session_details)) }, onClick = { menu = false; showDetails = true })
+            DropdownMenuItem(text = { Text(stringResource(R.string.sessionactions_session_details)) }, onClick = { menu = false; onOpenDetails() })
+            if (onOpenBookmarks != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.bookmarks_title)) },
+                    onClick = { menu = false; onOpenBookmarks() },
+                )
+            }
             if (offersAskList) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.ask_conversations_title)) },
@@ -216,33 +218,5 @@ fun SessionActionsMenu(
             confirmButton = { TextButton(onClick = { showDelete = false; viewModel.deleteConversation(onDeleted) }) { Text(stringResource(R.string.common_delete), color = colors.danger) } },
             dismissButton = { TextButton(onClick = { showDelete = false }) { Text(stringResource(R.string.common_cancel), color = colors.textSecondary) } },
         )
-    }
-
-    if (showDetails) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = { showDetails = false }, sheetState = sheetState, containerColor = colors.bgElevated) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AgentAvatar(ui.agent, size = 40.dp)
-                    Text(summary.trimmedTitle ?: stringResource(R.string.sessionactions_untitled), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                }
-                DetailRow(stringResource(R.string.sessionactions_detail_status), statusLabel(summary.status), statusColor(summary.status))
-                ui.folderName?.let { DetailRow(stringResource(R.string.sessionactions_detail_folder), it) }
-                DetailRow(stringResource(R.string.sessionactions_detail_messages), summary.messageCount.toString())
-                summary.model?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.sessionactions_detail_model), it) }
-                summary.gitBranch?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.sessionactions_detail_branch), it) }
-                DetailRow(stringResource(R.string.sessionactions_detail_created), RelativeTime.compact(summary.createdAt))
-                DetailRow(stringResource(R.string.sessionactions_detail_updated), RelativeTime.compact(summary.updatedAt))
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailRow(label: String, value: String, valueColor: androidx.compose.ui.graphics.Color? = null) {
-    val colors = CodegTheme.colors
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 14.sp, color = colors.textSecondary)
-        Text(value, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = valueColor ?: colors.textPrimary)
     }
 }

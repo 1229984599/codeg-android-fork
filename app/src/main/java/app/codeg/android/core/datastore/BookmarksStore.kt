@@ -19,6 +19,9 @@ data class Bookmark(
     val turnId: String,
     val snippet: String,
     val at: Long,
+    /** The conversation's title when it was starred, for the list across conversations. Null
+     *  for bookmarks made before the list existed. */
+    val conversationTitle: String? = null,
 )
 
 /**

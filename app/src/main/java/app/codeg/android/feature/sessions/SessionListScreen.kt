@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -81,6 +82,8 @@ import app.codeg.android.core.designsystem.theme.colorFromHex
 import app.codeg.android.core.model.ConversationSummary
 import app.codeg.android.feature.main.LocalBarsVisible
 import app.codeg.android.feature.tags.TagFilter
+import app.codeg.android.feature.tags.SessionStatusFilter
+import app.codeg.android.feature.tags.matches
 import app.codeg.android.feature.tags.TagFilterBar
 import app.codeg.android.feature.tags.TagFilterSheet
 import app.codeg.android.feature.tags.TagPickerSheet
@@ -104,6 +107,10 @@ fun SessionListScreen(
     onOpenConversation: (Int) -> Unit,
     onNewTask: () -> Unit,
     onManageTags: (() -> Unit)? = null,
+    /** The conversation open beside the list (a wide screen's two-pane layout), drawn as selected. */
+    selectedConversationId: Int? = null,
+    /** Open the bookmarks of every conversation; null leaves the action out. */
+    onOpenBookmarks: (() -> Unit)? = null,
     viewModel: SessionListViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -133,8 +140,31 @@ fun SessionListScreen(
     var pendingDelete by remember { mutableStateOf<ConversationSummary?>(null) }
     var filtering by remember { mutableStateOf(false) }
     val filter = ui.activeFilter
+    // Status filter (running / waiting for me / unread): this device's own view, so it is
+    // session state, not saved with the server's tag filter.
+    var statusFilter by rememberSaveable { mutableStateOf<SessionStatusFilter?>(null) }
+    val attention = LocalAttention.current
+    val shownSections = remember(sections, statusFilter, attention, unreadIds) {
+        if (statusFilter == null) {
+            sections
+        } else {
+            sections.mapNotNull { section ->
+                val rows = section.rows.filter { row ->
+                    statusFilter.matches(
+                        row.conversation,
+                        awaiting = attention[row.conversation.id] != null && row.conversation.status.isLive,
+                        unread = row.conversation.id in unreadIds,
+                    )
+                }
+                if (rows.isEmpty()) null else section.copy(rows = rows)
+            }
+        }
+    }
     // Off the raw list, not the sections (derived off the main thread, so a frame behind).
-    val filteredAway = remember(ui.conversations, filter) { filter.isActive && ui.conversations.none(filter::matches) }
+    val filteredAway = remember(ui.conversations, filter, statusFilter, shownSections) {
+        (filter.isActive && ui.conversations.none(filter::matches)) ||
+            (statusFilter != null && ui.conversations.isNotEmpty() && shownSections.isEmpty())
+    }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(ui.notice) {
         val notice = ui.notice ?: return@LaunchedEffect
@@ -160,16 +190,29 @@ fun SessionListScreen(
                     )
                 },
                 actions = {
-                    // Only once there are tags to filter by (or a filter still on).
-                    if (ui.tags.isNotEmpty() || filter.isActive) {
-                        IconButton(onClick = { filtering = true }) {
-                            BadgedBox(badge = { if (filter.isActive) Badge(containerColor = colors.accent) { Text("${filter.tagIds.size}") } }) {
-                                Icon(
-                                    Icons.Rounded.FilterList,
-                                    contentDescription = stringResource(R.string.tags_filter_title),
-                                    tint = if (filter.isActive) colors.accent else colors.textSecondary,
-                                )
-                            }
+                    if (onOpenBookmarks != null) {
+                        IconButton(onClick = onOpenBookmarks) {
+                            Icon(
+                                Icons.Rounded.BookmarkBorder,
+                                contentDescription = stringResource(R.string.bookmarks_title),
+                                tint = colors.textSecondary,
+                            )
+                        }
+                    }
+                    // Always there: status filters live in the same sheet as the tags.
+                    IconButton(onClick = { filtering = true }) {
+                        BadgedBox(
+                            badge = {
+                                if (filter.isActive || statusFilter != null) {
+                                    Badge(containerColor = colors.accent) { if (filter.isActive) Text("${filter.tagIds.size}") }
+                                }
+                            },
+                        ) {
+                            Icon(
+                                Icons.Rounded.FilterList,
+                                contentDescription = stringResource(R.string.tags_filter_title),
+                                tint = if (filter.isActive || statusFilter != null) colors.accent else colors.textSecondary,
+                            )
                         }
                     }
                     IconButton(onClick = onManageServers) {
@@ -227,7 +270,7 @@ fun SessionListScreen(
                             title = stringResource(R.string.tags_filter_no_matches),
                             message = "",
                             actionLabel = stringResource(R.string.tags_filter_clear),
-                            onAction = { viewModel.setTagFilter(TagFilter.NONE) },
+                            onAction = { viewModel.setTagFilter(TagFilter.NONE); statusFilter = null },
                         )
                     }
                 }
@@ -251,7 +294,7 @@ fun SessionListScreen(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         SessionList(
-                            sections = sections,
+                            sections = shownSections,
                             collapsed = collapsed,
                             onToggleSection = { id ->
                                 collapsed = if (id in collapsed) collapsed - id else collapsed + id
@@ -267,8 +310,16 @@ fun SessionListScreen(
                             unreadIds = unreadIds,
                             onMarkRead = viewModel::markRead,
                             branchColor = ui.branchTag.color,
-                            filterBar = if (filter.isActive) ({
-                                TagFilterBar(filter, ui.tags, viewModel::setTagFilter, Modifier.padding(horizontal = 4.dp))
+                            selectedConversationId = selectedConversationId,
+                            filterBar = if (filter.isActive || statusFilter != null) ({
+                                TagFilterBar(
+                                    filter = filter,
+                                    tags = ui.tags,
+                                    onChange = viewModel::setTagFilter,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                    statusFilter = statusFilter,
+                                    onStatusChange = { statusFilter = it },
+                                )
                             }) else null,
                             // A refresh that failed over a still-populated list: surface
                             // it inline above the rows rather than swallowing it.
@@ -295,6 +346,10 @@ fun SessionListScreen(
             onChange = viewModel::setTagFilter,
             onManageTags = onManageTags,
             onDismiss = { filtering = false },
+            statusFilter = statusFilter,
+            onStatusChange = { statusFilter = it },
+            unreadCount = unreadIds.size,
+            onMarkAllRead = { viewModel.markAllRead(unreadIds) },
         )
     }
 
@@ -342,6 +397,7 @@ private fun SessionList(
     unreadIds: Set<Int>,
     onMarkRead: (ConversationSummary) -> Unit,
     branchColor: String,
+    selectedConversationId: Int?,
     filterBar: (@Composable () -> Unit)?,
     refreshError: String?,
     onRetry: () -> Unit,
@@ -476,6 +532,7 @@ private fun SessionList(
                             conversation = row.conversation,
                             onClick = { onOpenConversation(row.conversation.id) },
                             folderName = row.folderName,
+                            selected = row.conversation.id == selectedConversationId,
                             onTogglePin = { onTogglePin(row.conversation) },
                             onMove = if (row.conversation.isMovable) ({ onMove(row.conversation) }) else null,
                             onEditTags = { onEditTags(row.conversation) },

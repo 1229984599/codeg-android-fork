@@ -66,6 +66,12 @@ class SessionListViewModel @Inject constructor(
         viewModelScope.launch { readState.markOpened(conversation.id) }
     }
 
+    /** Clear every unread dot at once. */
+    fun markAllRead(ids: Collection<Int>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch { readState.markOpened(ids) }
+    }
+
     /**
      * The grouped, fully-sorted sections the Chats list renders (Pinned / per-folder
      * / Other). Derived from [_ui] but recomputed ONLY when the folders/conversations

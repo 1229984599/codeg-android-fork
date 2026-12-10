@@ -35,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -59,9 +61,13 @@ fun PermissionRequestCard(
     /** Requests waiting behind this one. One card shows at a time, so without the count the
      *  rest read as the agent having stopped. */
     queued: Int = 0,
+    /** The soft keyboard is up: the body folds to a line (see [rememberBlockingBody]). */
+    keyboardUp: Boolean = false,
 ) {
     val colors = CodegTheme.colors
     var submitting by remember(parsed.jsonPreview) { mutableStateOf<String?>(null) }
+    val bodyOpen = rememberBlockingBody(parsed.jsonPreview, keyboardUp)
+    val haptics = LocalHapticFeedback.current
     val accent = colors.accent
     // What each option would actually grant. Empty for every agent that ships no
     // `_meta.permission` — i.e. everything but codex ≥1.1.8 and claude ≥0.64.1 —
@@ -112,7 +118,7 @@ fun PermissionRequestCard(
             if (queued > 0) {
                 Text(
                     pluralStringResource(R.plurals.perm_queued_count, queued, queued),
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = colors.textSecondary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -123,7 +129,7 @@ fun PermissionRequestCard(
             if (!parsed.isPlan) {
                 Text(
                     if (parsed.networkHost != null) stringResource(R.string.perm_kind_network) else parsed.kind,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = colors.textTertiary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -134,16 +140,26 @@ fun PermissionRequestCard(
         }
 
         // Body.
-        val scrolls = permissionBodyScrolls(parsed, grants.isNotEmpty())
-        Column(
-            modifier = if (scrolls) Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()) else Modifier,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PermissionBody(parsed)
-            // Last body section: directly above the buttons it describes, and a
-            // pathological list scrolls with the rest instead of pushing them
-            // off screen.
-            if (grants.isNotEmpty()) OptionGrants(grants)
+        if (bodyOpen.value) {
+            val scrolls = permissionBodyScrolls(parsed, grants.isNotEmpty())
+            Column(
+                modifier = if (scrolls) Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()) else Modifier,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PermissionBody(parsed)
+                // Last body section: directly above the buttons it describes, and a
+                // pathological list scrolls with the rest instead of pushing them
+                // off screen.
+                if (grants.isNotEmpty()) OptionGrants(grants)
+            }
+        } else {
+            BlockingBodyFolded(
+                summary = parsed.command?.trim()?.lineSequence()?.firstOrNull()
+                    ?: parsed.networkHost
+                    ?: parsed.url
+                    ?: parsed.prompt?.trim()?.lineSequence()?.firstOrNull(),
+                onExpand = { bodyOpen.value = true },
+            )
         }
 
         // Option buttons. A `defaultToNo` ask hands the emphasis to the decline, so the one
@@ -155,6 +171,8 @@ fun PermissionRequestCard(
                 submitting = submitting == option.optionId,
                 enabled = submitting == null,
                 onClick = {
+                    // Granting or refusing is the one tap here that can't be taken back.
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     submitting = option.optionId
                     onRespond(option.optionId)
                 },
@@ -179,7 +197,7 @@ private fun PermissionBody(parsed: ParsedPermission) {
     }
     parsed.command?.let { cmd ->
         CodeBlock(code = cmd, language = "bash")
-        parsed.cwd?.let { Text("cwd: $it", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = colors.textTertiary) }
+        parsed.cwd?.let { Text("cwd: $it", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = colors.textTertiary) }
     }
     if (parsed.diffFiles.isNotEmpty()) DiffView(parsed.diffFiles)
     parsed.planMarkdown?.let { MarkdownContent(it) }
@@ -200,7 +218,7 @@ private fun PermissionBody(parsed: ParsedPermission) {
                     if (ap.tool.isNotEmpty()) {
                         Text(
                             ap.tool,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace,
                             color = colors.accent,
                             modifier = Modifier
@@ -261,7 +279,7 @@ private fun OptionGrants(grants: List<Pair<PermissionOption, List<PermissionOpti
                 tint = colors.textTertiary,
                 modifier = Modifier.size(13.dp),
             )
-            Text(stringResource(R.string.perm_option_grants), fontSize = 11.sp, color = colors.textSecondary)
+            Text(stringResource(R.string.perm_option_grants), fontSize = 12.sp, color = colors.textSecondary)
         }
         for ((option, changes) in grants) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -294,7 +312,7 @@ private fun ScopeBadge(scope: PermissionChangeScope) {
     val colors = CodegTheme.colors
     Text(
         stringResource(scope.labelRes),
-        fontSize = 10.sp,
+        fontSize = 12.sp,
         color = colors.textTertiary,
         modifier = Modifier
             .clip(RoundedCornerShape(4.dp))

@@ -55,6 +55,17 @@ internal fun failureCategoryLabel(category: String): Int = when (category) {
 }
 
 /**
+ * Whether [ComposerStatusStrips] has anything to show for this state: a retry line, an incident
+ * still in flight, or the "recovered" line. The composer dock counts what its fold hides.
+ */
+internal fun composerStatusShows(retry: AcpEvent.ApiRetry?, failures: List<SessionFailureRecord>, running: Boolean): Boolean {
+    val incidents = SessionFailures.activeRetryIncidents(failures)
+    val recovered = incidents.incident == null && SessionFailures.latestActiveTerminal(failures) == null &&
+        SessionFailures.mostRecentRecovered(failures) != null
+    return retry != null || (incidents.incident != null && running) || recovered
+}
+
+/**
  * What is in progress beyond the reply, docked above the composer (web `ComposerStatusStrips`):
  * the retry line of an agent retrying on its own, the collapsed strip of the AIR retry incidents
  * still in flight, and — once one recovered by itself — a muted "recovered" line that takes
@@ -68,6 +79,7 @@ fun ComposerStatusStrips(
     running: Boolean,
     onDismissFailures: (List<String>) -> Unit,
 ) {
+    if (!composerStatusShows(retry, failures, running)) return
     val retryLine = retry?.let { retryLineText(it) }
     // The incident strip gives way to the richer retry line telling the same retry.
     val incidents = SessionFailures.activeRetryIncidents(failures)
@@ -153,7 +165,7 @@ private fun DockStrip(title: String, details: String?, meta: String?, working: B
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            meta?.let { Text(it, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = colors.textSecondary, maxLines = 1) }
+            meta?.let { Text(it, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colors.textSecondary, maxLines = 1) }
             if (onDismiss != null) {
                 Icon(
                     Icons.Rounded.Close,

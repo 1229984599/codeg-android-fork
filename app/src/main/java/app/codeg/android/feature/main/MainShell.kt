@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
@@ -57,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -70,6 +72,7 @@ import app.codeg.android.app.AppViewModel
 import app.codeg.android.core.datastore.ServerProfile
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.feature.activity.ActivityScreen
+import app.codeg.android.feature.bookmarks.BookmarksScreen
 import app.codeg.android.feature.projects.ProjectDetailScreen
 import app.codeg.android.feature.search.SearchScreen
 import app.codeg.android.feature.projects.ProjectListScreen
@@ -78,6 +81,7 @@ import app.codeg.android.feature.settings.SettingsScreen
 import app.codeg.android.feature.server.ServerListScreen
 import app.codeg.android.feature.sessiondetail.SessionDetailScreen
 import app.codeg.android.feature.sessions.SessionListScreen
+import app.codeg.android.feature.sessions.SessionListViewModel
 import app.codeg.android.feature.tags.TagsManagerScreen
 import app.codeg.android.feature.tasks.TaskDetailScreen
 
@@ -103,6 +107,7 @@ private const val ROUTE_SERVERS = "servers"
 private const val ROUTE_EDITOR = "editor"
 private const val ROUTE_NEW_TASK = "conversation_new"
 private const val ROUTE_TAGS = "tags"
+private const val ROUTE_BOOKMARKS = "bookmarks"
 
 /**
  * Whether the bottom bar — and, by extension, the New Task FAB — is currently
@@ -125,7 +130,11 @@ fun MainShell(appViewModel: AppViewModel, servers: List<ServerProfile>) {
     val tabRoutes = remember { HomeTab.entries.map { it.route }.toSet() }
     val selectedProfile by appViewModel.selectedProfile.collectAsStateWithLifecycle()
     // Wide screens (tablets / landscape) use a side NavigationRail instead of the bottom bar.
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 720
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val wide = configuration.screenWidthDp >= 720
+    // Wide enough for the session list to stay beside an open session: its detail routes show
+    // both panes (see [SessionPane]).
+    val twoPane = configuration.screenWidthDp >= 840
 
     // Scroll-driven bottom bar: scrolling up (reading further down the list) slides
     // the bar off the bottom edge and collapses the New Task FAB to just "+";
@@ -270,6 +279,7 @@ fun MainShell(appViewModel: AppViewModel, servers: List<ServerProfile>) {
                             onOpenConversation = { id -> nav.navigate("conversation/$id") },
                             onNewTask = { nav.navigate(ROUTE_NEW_TASK) },
                             onManageTags = { nav.navigate(ROUTE_TAGS) },
+                            onOpenBookmarks = { nav.navigate(ROUTE_BOOKMARKS) },
                         )
                     }
                 }
@@ -297,7 +307,7 @@ fun MainShell(appViewModel: AppViewModel, servers: List<ServerProfile>) {
             }
 
             composable(
-                route = "conversation/{id}?taskId={taskId}&find={find}",
+                route = "conversation/{id}?taskId={taskId}&find={find}&turn={turn}",
                 arguments = listOf(
                     navArgument("id") { type = NavType.IntType },
                     navArgument("taskId") {
@@ -309,14 +319,21 @@ fun MainShell(appViewModel: AppViewModel, servers: List<ServerProfile>) {
                         nullable = true
                         defaultValue = null
                     },
+                    navArgument("turn") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
                 ),
-            ) {
-                SessionDetailScreen(
-                    onBack = { nav.popBackStack() },
-                    onOpenSession = { folderId -> nav.navigate("$ROUTE_NEW_TASK?folderId=$folderId") },
-                    onOpenConversation = { id -> nav.navigate("conversation/$id") },
-                    onManageTags = { nav.navigate(ROUTE_TAGS) },
-                )
+            ) { entry ->
+                SessionPane(nav, appViewModel, servers, selectedProfile?.id, onTab, twoPane, entry.arguments?.getInt("id")) {
+                    SessionDetailScreen(
+                        onBack = { nav.popBackStack() },
+                        onOpenSession = { folderId -> nav.navigate("$ROUTE_NEW_TASK?folderId=$folderId") },
+                        onOpenConversation = { id -> nav.navigate("conversation/$id") },
+                        onManageTags = { nav.navigate(ROUTE_TAGS) },
+                    )
+                }
             }
             composable(
                 route = "$ROUTE_NEW_TASK?folderId={folderId}",
@@ -327,12 +344,14 @@ fun MainShell(appViewModel: AppViewModel, servers: List<ServerProfile>) {
                     },
                 ),
             ) {
-                SessionDetailScreen(
-                    onBack = { nav.popBackStack() },
-                    onOpenSession = { folderId -> nav.navigate("$ROUTE_NEW_TASK?folderId=$folderId") },
-                    onOpenConversation = { id -> nav.navigate("conversation/$id") },
-                    onManageTags = { nav.navigate(ROUTE_TAGS) },
-                )
+                SessionPane(nav, appViewModel, servers, selectedProfile?.id, onTab, twoPane, openConversationId = null) {
+                    SessionDetailScreen(
+                        onBack = { nav.popBackStack() },
+                        onOpenSession = { folderId -> nav.navigate("$ROUTE_NEW_TASK?folderId=$folderId") },
+                        onOpenConversation = { id -> nav.navigate("conversation/$id") },
+                        onManageTags = { nav.navigate(ROUTE_TAGS) },
+                    )
+                }
             }
 
             composable(
@@ -360,6 +379,13 @@ fun MainShell(appViewModel: AppViewModel, servers: List<ServerProfile>) {
                 TagsManagerScreen(onBack = { nav.popBackStack() })
             }
 
+            composable(ROUTE_BOOKMARKS) {
+                BookmarksScreen(
+                    onBack = { nav.popBackStack() },
+                    onOpen = { id, turnId -> nav.navigate("conversation/$id?turn=${Uri.encode(turnId)}") },
+                )
+            }
+
             composable(ROUTE_SERVERS) {
                 ServerListScreen(
                     servers = servers,
@@ -385,6 +411,60 @@ fun MainShell(appViewModel: AppViewModel, servers: List<ServerProfile>) {
             }
         }
     }
+    }
+}
+
+/**
+ * A session detail destination. On a wide screen ([twoPane]) the session list stays beside it and
+ * the tab rail beside both, so a tablet reads as one workspace: the list pane is the Chats tab's
+ * own screen and ViewModel, composed again next to the detail — one read serves both.
+ */
+@Composable
+private fun SessionPane(
+    nav: NavHostController,
+    appViewModel: AppViewModel,
+    servers: List<ServerProfile>,
+    selectedId: String?,
+    onTab: (HomeTab) -> Unit,
+    twoPane: Boolean,
+    openConversationId: Int?,
+    detail: @Composable () -> Unit,
+) {
+    // The Chats tab is the start destination and never leaves the back stack, so its entry —
+    // and the list's ViewModel with it — is there whatever route opened the session.
+    val listEntry = remember(nav) { runCatching { nav.getBackStackEntry(HomeTab.CHATS.route) }.getOrNull() }
+    if (!twoPane || listEntry == null) {
+        detail()
+        return
+    }
+    val listViewModel: SessionListViewModel = hiltViewModel(viewModelStoreOwner = listEntry)
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+        CodegNavRail(HomeTab.CHATS.route, onTab)
+        Box(
+            Modifier
+                .width(360.dp)
+                .fillMaxHeight()
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
+        ) {
+            SessionListScreen(
+                servers = servers,
+                selectedId = selectedId,
+                onSelectServer = appViewModel::selectServer,
+                onManageServers = { nav.navigate(ROUTE_SERVERS) },
+                // The open session is the top of the stack already; opening it again is a no-op.
+                onOpenConversation = { id -> nav.navigate("conversation/$id") { launchSingleTop = true } },
+                onNewTask = { nav.navigate(ROUTE_NEW_TASK) },
+                onManageTags = { nav.navigate(ROUTE_TAGS) },
+                onOpenBookmarks = { nav.navigate(ROUTE_BOOKMARKS) },
+                selectedConversationId = openConversationId,
+                viewModel = listViewModel,
+            )
+        }
+        androidx.compose.material3.VerticalDivider(
+            thickness = androidx.compose.ui.unit.Dp.Hairline,
+            color = CodegTheme.colors.surfaceStroke,
+        )
+        Box(Modifier.weight(1f).fillMaxHeight()) { detail() }
     }
 }
 

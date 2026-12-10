@@ -3,6 +3,7 @@ package app.codeg.android.feature.sessiondetail
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -15,13 +16,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,9 +33,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -40,6 +47,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -52,19 +61,23 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -102,14 +115,29 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -117,6 +145,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.codeg.android.R
+import app.codeg.android.core.common.RelativeTime
 import app.codeg.android.core.datastore.Bookmark
 import app.codeg.android.core.datastore.LocalAppSettings
 import app.codeg.android.core.designsystem.markdown.LocalRichBlockGrew
@@ -126,6 +155,7 @@ import app.codeg.android.feature.sessions.awaitingLabel
 import app.codeg.android.core.designsystem.component.EmptyState
 import app.codeg.android.core.designsystem.component.InlineError
 import app.codeg.android.core.designsystem.component.LoadingView
+import app.codeg.android.core.designsystem.component.touchTarget
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.model.FeedbackNote
 import app.codeg.android.feature.sessiondetail.interactive.AskQuestionCard
@@ -151,6 +181,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 /**
  * How close to the head of the list the viewport has to come before the next page
@@ -165,6 +196,23 @@ private const val FOLLOW_SCROLL_MAX_ROWS = 20
 
 /** Viewports [followToEnd] scrolls through before it gives up and jumps. */
 private const val FOLLOW_SCROLL_MAX_STEPS = 12
+
+/**
+ * The width from which the session's top bar shows everything it has.
+ *
+ * [SessionTopBar] measures the actions against what is left after the back button, so they can
+ * never cover it; the title gets whatever is left over. The full row (bookmarks · find · avatar
+ * + settings summary · message nav · overflow) is 242dp plus the summary, which runs up to
+ * 240dp, and leaves a 360dp phone's title nothing. The settings summary beside the avatar is
+ * what takes the room.
+ *
+ * Below this width the row is cut to four 48dp slots — find · avatar · message nav · overflow,
+ * 192dp — by leaving the summary to the options sheet and bookmarks to the overflow menu. A
+ * 360dp phone's title then keeps 104dp (about five 18sp characters a line, two lines when no
+ * status line sits under it); from here up the summary's own cap (AgentOptionsButton) holds the
+ * title at 112dp.
+ */
+private const val EXPANDED_TOP_BAR_WIDTH_DP = 600
 
 /**
  * Bring the end of the list into view by SCROLLING to it, not by snapping to an index.
@@ -217,6 +265,8 @@ fun SessionDetailScreen(
         onStopOrDispose { viewModel.setScreenVisible(false) }
     }
     val colors = CodegTheme.colors
+    // What the top bar has room for (see [EXPANDED_TOP_BAR_WIDTH_DP]).
+    val compactTopBar = LocalConfiguration.current.screenWidthDp < EXPANDED_TOP_BAR_WIDTH_DP
     var draft by rememberSaveable { mutableStateOf("") }
     var showInsert by remember { mutableStateOf(false) }
     var showOptions by remember { mutableStateOf(false) }
@@ -227,7 +277,10 @@ fun SessionDetailScreen(
     var showFind by rememberSaveable { mutableStateOf(viewModel.initialFind != null) }
     var findQuery by rememberSaveable { mutableStateOf(viewModel.initialFind.orEmpty()) }
     var findPos by remember { mutableStateOf(0) }
+    // Back closes the find bar first, as it would a dialog; a second back leaves the session.
+    BackHandler(enabled = showFind) { showFind = false; findQuery = "" }
     var showBookmarks by remember { mutableStateOf(false) }
+    var showDetails by remember { mutableStateOf(false) }
     val context = LocalContext.current
     // Keep the screen awake while a turn runs, when the reader asked for it.
     val appSettings = LocalAppSettings.current
@@ -293,6 +346,11 @@ fun SessionDetailScreen(
         )
     }
 
+    // The top bar's title and the overflow menu both open it.
+    ui.summary?.takeIf { showDetails }?.let { summary ->
+        SessionDetailsSheet(summary, ui.agent, ui.folderName, onDismiss = { showDetails = false })
+    }
+
     // Flatten the transcript into timeline nodes. The persisted half is memoized on its
     // own so the ~50ms live stream only re-runs the cheap live append, not a full re-adapt.
     // On reattach the live turn (rebuilt from the snapshot) owns the in-flight reply, so
@@ -337,10 +395,10 @@ fun SessionDetailScreen(
         TranscriptTimeline.terminate(TranscriptTimeline.flatten(entries) { folds.isOpen(foldView, it) }.distinctBy { it.id })
     }
     val hasContent = nodes.isNotEmpty()
-    // Rows whose own text contains the find query (case-insensitive).
+    // Rows whose own text contains the find query (case-insensitive) — tool cards included.
     val findMatches = remember(nodes, findQuery) {
         val q = findQuery.trim()
-        if (q.isEmpty()) emptyList() else nodes.indices.filter { nodeFindText(nodes[it]).contains(q, ignoreCase = true) }
+        if (q.isEmpty()) emptyList() else nodes.indices.filter { nodes[it].matchesFind(q) }
     }
     // What the connection knows that the transcript doesn't: the call a permission request
     // waits on, and how the answered ones went (the chips on their rows).
@@ -538,6 +596,31 @@ fun SessionDetailScreen(
             }
         }
     }
+    // Where this visit starts reading: the first message newer than the last one this device
+    // opened ([firstUnreadNodeId]). Latched, so the line stays put as the transcript grows; not
+    // when the screen was opened on a find query — that lands where it was asked to.
+    val unreadSince by viewModel.unreadSince.collectAsStateWithLifecycle()
+    var unreadNodeId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(nodes, unreadSince) {
+        if (unreadNodeId == null && viewModel.initialFind == null && viewModel.initialTurn == null) {
+            unreadNodeId = firstUnreadNodeId(nodes, unreadSince, ui.pendingUserTurns.mapTo(HashSet()) { it.id })
+        }
+    }
+    LaunchedEffect(unreadNodeId) {
+        val id = unreadNodeId ?: return@LaunchedEffect
+        val idx = nodes.indexOfFirst { it.id == id }
+        if (idx < 0) return@LaunchedEffect
+        // Not following the stream from here: the reader starts where they left off, and this
+        // jump cuts short the follow that ran before it.
+        stick = false
+        jumped = true
+        listState.scrollToItem(idx + headerCount)
+    }
+    // A message handed in by the bookmarks list: page to it once the transcript has loaded.
+    LaunchedEffect(ui.loading, viewModel.initialTurn) {
+        val turn = viewModel.initialTurn ?: return@LaunchedEffect
+        if (!ui.loading) viewModel.revealTurn(turn, null)
+    }
     // The navigator's jump: once the target row is drawn (after paging, if it had to).
     LaunchedEffect(ui.scrollToTurn, nodes) {
         val target = ui.scrollToTurn ?: return@LaunchedEffect
@@ -658,14 +741,35 @@ fun SessionDetailScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Column {
-                TopAppBar(
+                SessionTopBar(
                     title = {
-                        Column {
-                            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            // Waiting on the user (desktop `statusAwaiting`), kept in view while the
-                            // card that asks is scrolled under the composer or folded away.
-                            val awaiting = BlockingPrompts.kindOf(
-                                ui.pendingPermission != null, ui.pendingQuestion?.questions?.size, ui.pendingPlanApproval != null,
+                        // Waiting on the user (desktop `statusAwaiting`), kept in view while the
+                        // card that asks is scrolled under the composer or folded away.
+                        val awaiting = BlockingPrompts.kindOf(
+                            ui.pendingPermission != null, ui.pendingQuestion?.questions?.size, ui.pendingPlanApproval != null,
+                        )
+                        val detailsLabel = stringResource(R.string.sessionactions_session_details)
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                // A real target for the tap that opens the session's details.
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .then(
+                                    if (ui.summary != null) {
+                                        Modifier.clickable(role = Role.Button, onClickLabel = detailsLabel) { showDetails = true }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                title,
+                                // A phone's bar is narrow; with no status line under it the title
+                                // gets the bar's full height for a second line.
+                                maxLines = if (awaiting == null && ui.summary?.isAsk != true && compactTopBar) 2 else 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             if (awaiting != null) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -677,17 +781,17 @@ fun SessionDetailScreen(
                             }
                         }
                     },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.common_back),
-                                tint = colors.textPrimary,
-                            )
-                        }
+                    titleStyle = if (compactTopBar) {
+                        MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp)
+                    } else {
+                        MaterialTheme.typography.titleLarge
                     },
+                    onBack = onBack,
                     actions = {
-                        if (ui.summary != null) {
+                        // Everything here is bounded by the bar's width budget
+                        // ([EXPANDED_TOP_BAR_WIDTH_DP]): what a phone leaves out is reachable
+                        // from the sheet and the menu below, never lost.
+                        if (!compactTopBar && ui.summary != null) {
                             IconButton(onClick = { showBookmarks = true }) {
                                 Icon(
                                     if (bookmarkedIds.isEmpty()) Icons.Rounded.BookmarkBorder else Icons.Rounded.Bookmark,
@@ -704,13 +808,14 @@ fun SessionDetailScreen(
                             )
                         }
                         // The agent avatar is the options button (mode / config / folder / branch),
-                        // with the session's model, effort and mode beside it.
+                        // with the session's model, effort and mode beside it where there is room.
                         AgentOptionsButton(
                             viewModel = viewModel,
                             agent = ui.agent,
                             isInFlight = ui.isInFlight,
                             sheetOpen = showOptions,
                             conversationId = ui.summary?.id,
+                            showSummary = !compactTopBar,
                             onClick = { showOptions = true },
                         )
                         // Message navigation: once there is a message to go to.
@@ -724,13 +829,17 @@ fun SessionDetailScreen(
                             }
                         }
                         if (ui.summary != null) {
-                            SessionActionsMenu(ui, viewModel, onDeleted = onBack, onManageTags = onManageTags, onOpenConversation = onOpenConversation)
+                            SessionActionsMenu(
+                                ui,
+                                viewModel,
+                                onDeleted = onBack,
+                                onManageTags = onManageTags,
+                                onOpenConversation = onOpenConversation,
+                                onOpenDetails = { showDetails = true },
+                                onOpenBookmarks = if (compactTopBar) ({ showBookmarks = true }) else null,
+                            )
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        titleContentColor = colors.textPrimary,
-                    ),
                 )
                 if (showFind) {
                     SessionFindBar(
@@ -747,6 +856,7 @@ fun SessionDetailScreen(
                     BookmarksDialog(
                         bookmarks = conversationBookmarks,
                         onJump = { turnId -> showBookmarks = false; scrollToId(turnId) },
+                        onRemove = viewModel::removeBookmark,
                         onDismiss = { showBookmarks = false },
                     )
                 }
@@ -762,6 +872,56 @@ fun SessionDetailScreen(
             }
         },
         bottomBar = {
+            // The keyboard takes a third of the screen and a blocking card another; together
+            // they leave the transcript nowhere to go. So while a card asks something the
+            // advisory strips fold into one row ([ComposerFoldRow]), and the card's own body
+            // folds while the keyboard is up.
+            val keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            val blocking = ui.pendingPermission != null || ui.pendingQuestion != null || ui.pendingPlanApproval != null
+            // Remembered per request: a new card starts folded, and the choice survives a rotation.
+            var stripsFolded by rememberSaveable(
+                ui.pendingPermission?.requestId,
+                ui.pendingQuestion?.questionId,
+                ui.pendingPlanApproval?.approvalId,
+            ) { mutableStateOf(true) }
+            // Notes belong to the turn that is running; once it ends they describe
+            // nothing the user can still act on, so they go with it.
+            //
+            // BOTH conditions, and neither is redundant. `noteTurnOpen` is the narrow
+            // one — the server's own turn, not the optimistic `isInFlight` that is set
+            // the moment Send is tapped and so also covers connect and attach. Most of
+            // that window simply has no turn to steer (the note bounces), but the tail of
+            // it does the real damage: once the server arms the turn and before it emits
+            // `user_message`, a note is accepted and then wiped unread. `isInFlight` is
+            // the broad backstop: several turn-end paths (transcript reconcile,
+            // unreconciled-turn promotion) clear only that flag, and leaving a live note
+            // button on a finished turn is worse than losing it a moment early.
+            val noteChannelLive = ui.noteTurnOpen && ui.isInFlight
+            // A note steered into the reply is shown there, as the user's message.
+            val steered = ui.live?.segments.orEmpty().mapNotNullTo(HashSet()) { (it as? LiveSegment.Steer)?.noteId }
+            val stripNotes = ui.feedbackNotes.filterNot { it.id in steered }
+            // What runs beyond the reply — and outlives its turn.
+            val runs = remember(ui.asyncTasks, ui.backgroundTasks, ui.delegatedChildren, ui.delegations, ui.live, ui.turns, ui.localTurns) {
+                LiveRuns.collect(
+                    asyncTasks = ui.asyncTasks,
+                    foreground = runningSubAgents(ui.live),
+                    background = ui.backgroundTasks,
+                    delegatedChildren = ui.delegatedChildren,
+                    launchTitle = { id -> launchCardTitle(ui.localTurns, id) ?: launchCardTitle(ui.turns, id) },
+                    delegationBindings = ui.delegations.values,
+                )
+            }
+            // What the fold hides, counted: each strip below is skipped rather than composed.
+            val foldedStrips = listOf(
+                runs.count > 0,
+                composerStatusShows(ui.apiRetry, ui.sessionFailures, ui.isInFlight),
+                ui.sendStatus != null && ui.isInFlight,
+                ui.attachments.isNotEmpty(),
+                stripNotes.isNotEmpty() && noteChannelLive,
+                ui.queue.isNotEmpty(),
+                ui.configStale?.dismissed == false,
+            ).count { it }
+            val foldStrips = blocking && foldedStrips > 0
             Column(Modifier.imePadding()) {
                 ui.pendingPermission?.let { p ->
                     PermissionRequestCard(
@@ -770,6 +930,7 @@ fun SessionDetailScreen(
                         onRespond = viewModel::respondPermission,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         queued = p.queued,
+                        keyboardUp = keyboardUp,
                     )
                 }
                 ui.pendingQuestion?.let { q ->
@@ -779,6 +940,7 @@ fun SessionDetailScreen(
                         onSubmit = viewModel::answerQuestion,
                         onSkip = viewModel::dismissQuestion,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        keyboardUp = keyboardUp,
                     )
                 }
                 ui.pendingPlanApproval?.let { p ->
@@ -786,6 +948,7 @@ fun SessionDetailScreen(
                         planMarkdown = p.planMarkdown,
                         onAnswer = viewModel::answerPlanApproval,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        keyboardUp = keyboardUp,
                     )
                 }
                 // Opened from a to-do: say who drives it, and what chatting here does to it.
@@ -803,74 +966,50 @@ fun SessionDetailScreen(
                 ) {
                     NoticeBanner(lastNotice, onDismiss = viewModel::dismissNotice)
                 }
-                // What runs beyond the reply — and outlives its turn.
-                val runs = remember(ui.asyncTasks, ui.backgroundTasks, ui.delegatedChildren, ui.delegations, ui.live, ui.turns, ui.localTurns) {
-                    LiveRuns.collect(
-                        asyncTasks = ui.asyncTasks,
-                        foreground = runningSubAgents(ui.live),
-                        background = ui.backgroundTasks,
-                        delegatedChildren = ui.delegatedChildren,
-                        launchTitle = { id -> launchCardTitle(ui.localTurns, id) ?: launchCardTitle(ui.turns, id) },
-                        delegationBindings = ui.delegations.values,
+                if (foldStrips) ComposerFoldRow(foldedStrips, stripsFolded) { stripsFolded = !stripsFolded }
+                ComposerStrips(folded = foldStrips && stripsFolded) {
+                    LiveRunsBar(runs, ui.agent.displayName, onStopTask = viewModel::stopAsyncTask, onOpenConversation = onOpenConversation)
+                    ComposerStatusStrips(
+                        retry = ui.apiRetry,
+                        failures = ui.sessionFailures,
+                        running = ui.isInFlight,
+                        onDismissFailures = viewModel::dismissSessionFailures,
                     )
-                }
-                LiveRunsBar(runs, ui.agent.displayName, onStopTask = viewModel::stopAsyncTask, onOpenConversation = onOpenConversation)
-                ComposerStatusStrips(
-                    retry = ui.apiRetry,
-                    failures = ui.sessionFailures,
-                    running = ui.isInFlight,
-                    onDismissFailures = viewModel::dismissSessionFailures,
-                )
-                AnimatedVisibility(
-                    visible = ui.sendStatus != null && ui.isInFlight,
-                    enter = fadeIn(tween(160)),
-                    exit = fadeOut(tween(160)),
-                ) {
-                    SendStatusLine(ui.sendStatus ?: "")
-                }
-                if (ui.attachments.isNotEmpty()) AttachmentStrip(ui.attachments, onRemove = viewModel::removeAttachment)
-                // Notes belong to the turn that is running; once it ends they describe
-                // nothing the user can still act on, so they go with it.
-                //
-                // BOTH conditions, and neither is redundant. `noteTurnOpen` is the narrow
-                // one — the server's own turn, not the optimistic `isInFlight` that is set
-                // the moment Send is tapped and so also covers connect and attach. Most of
-                // that window simply has no turn to steer (the note bounces), but the tail of
-                // it does the real damage: once the server arms the turn and before it emits
-                // `user_message`, a note is accepted and then wiped unread. `isInFlight` is
-                // the broad backstop: several turn-end paths (transcript reconcile,
-                // unreconciled-turn promotion) clear only that flag, and leaving a live note
-                // button on a finished turn is worse than losing it a moment early.
-                val noteChannelLive = ui.noteTurnOpen && ui.isInFlight
-                // A note steered into the reply is shown there, as the user's message.
-                val steered = ui.live?.segments.orEmpty().mapNotNullTo(HashSet()) { (it as? LiveSegment.Steer)?.noteId }
-                val stripNotes = ui.feedbackNotes.filterNot { it.id in steered }
-                if (stripNotes.isNotEmpty() && noteChannelLive) FeedbackNotesStrip(stripNotes)
-                if (ui.queue.isNotEmpty()) {
-                    QueueStrip(
-                        items = ui.queue,
-                        // While a turn runs the queue waits for it anyway.
-                        paused = ui.queuePaused && !ui.isInFlight,
-                        onResume = viewModel::resumeQueue,
-                        onEdit = { id ->
-                            // Back into the composer, after anything already being written there.
-                            viewModel.takeQueued(id)?.let { item ->
-                                // Queued text is in its wire form; its mention links read as tokens.
-                                val restored = viewModel.composer.restore(item.text)
-                                draft = if (draft.isBlank()) restored else draft.trimEnd() + "\n" + restored
-                            }
-                        },
-                        onRemove = viewModel::removeQueued,
-                    )
-                }
-                ui.configStale?.takeIf { !it.dismissed }?.let { stale ->
-                    ConfigStaleBanner(
-                        stale = stale,
-                        turnRunning = ui.isInFlight,
-                        onReconnect = viewModel::reapplyConfig,
-                        onDismiss = viewModel::dismissConfigStale,
-                        remoteControlOn = ui.remoteControl != null,
-                    )
+                    AnimatedVisibility(
+                        visible = ui.sendStatus != null && ui.isInFlight,
+                        enter = fadeIn(tween(160)),
+                        exit = fadeOut(tween(160)),
+                    ) {
+                        SendStatusLine(ui.sendStatus ?: "")
+                    }
+                    if (ui.attachments.isNotEmpty()) AttachmentStrip(ui.attachments, onRemove = viewModel::removeAttachment)
+                    if (stripNotes.isNotEmpty() && noteChannelLive) FeedbackNotesStrip(stripNotes)
+                    if (ui.queue.isNotEmpty()) {
+                        QueueStrip(
+                            items = ui.queue,
+                            // While a turn runs the queue waits for it anyway.
+                            paused = ui.queuePaused && !ui.isInFlight,
+                            onResume = viewModel::resumeQueue,
+                            onEdit = { id ->
+                                // Back into the composer, after anything already being written there.
+                                viewModel.takeQueued(id)?.let { item ->
+                                    // Queued text is in its wire form; its mention links read as tokens.
+                                    val restored = viewModel.composer.restore(item.text)
+                                    draft = if (draft.isBlank()) restored else draft.trimEnd() + "\n" + restored
+                                }
+                            },
+                            onRemove = viewModel::removeQueued,
+                        )
+                    }
+                    ui.configStale?.takeIf { !it.dismissed }?.let { stale ->
+                        ConfigStaleBanner(
+                            stale = stale,
+                            turnRunning = ui.isInFlight,
+                            onReconnect = viewModel::reapplyConfig,
+                            onDismiss = viewModel::dismissConfigStale,
+                            remoteControlOn = ui.remoteControl != null,
+                        )
+                    }
                 }
                 // A session that couldn't load takes the composer's place: a send would only
                 // fail the same way.
@@ -971,35 +1110,51 @@ fun SessionDetailScreen(
                     // Client-only: tint find-query matches in the transcript it lands on.
                     LocalFindQuery provides findQuery,
                 ) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-                    ) {
-                        if (ui.hasOlderTurns) {
-                            item(key = "__timeline_older_loader__", contentType = "older-loader") {
-                                OlderHistoryRow(loading = ui.loadingOlder)
+                    // A reading column, not the full width of a tablet: prose and diffs stop
+                    // being readable well before a 1000dp line.
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
+                            contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+                        ) {
+                            if (ui.hasOlderTurns) {
+                                item(key = "__timeline_older_loader__", contentType = "older-loader") {
+                                    OlderHistoryRow(loading = ui.loadingOlder)
+                                }
                             }
-                        }
-                        items(nodes, key = { it.id }, contentType = { it.contentTypeKey }) { node ->
-                            // No item animation: every change lands at once. A fade blinked a
-                            // re-keyed row (live → saved, a pending prompt → the saved one) out
-                            // and back, left a removed row over its successor, and after any
-                            // index snap faded every row on screen in anew ([followToEnd]).
-                            // Moves alone slid rows across the ones that land in place — the
-                            // reply's text, a row just inserted — as a turn ended or a reply
-                            // folded.
-                            TimelineRow(
-                                marker = node.marker,
-                                connectTop = node.connectTop,
-                                connectBottom = node.connectBottom,
-                                startsGroup = node.startsGroup,
-                                rail = node.rail,
-                            ) {
-                                NodeBody(node)
+                            items(nodes, key = { it.id }, contentType = { it.contentTypeKey }) { node ->
+                                // No item animation: every change lands at once. A fade blinked a
+                                // re-keyed row (live → saved, a pending prompt → the saved one) out
+                                // and back, left a removed row over its successor, and after any
+                                // index snap faded every row on screen in anew ([followToEnd]).
+                                // Moves alone slid rows across the ones that land in place — the
+                                // reply's text, a row just inserted — as a turn ended or a reply
+                                // folded.
+                                val row: @Composable () -> Unit = {
+                                    TimelineRow(
+                                        marker = node.marker,
+                                        connectTop = node.connectTop,
+                                        connectBottom = node.connectBottom,
+                                        startsGroup = node.startsGroup,
+                                        rail = node.rail,
+                                    ) {
+                                        NodeBody(node)
+                                    }
+                                }
+                                // The line sits above the row, not inside it, so it spans the
+                                // column and the rail runs on into the message below it.
+                                if (node.id == unreadNodeId) {
+                                    Column {
+                                        UnreadDivider()
+                                        row()
+                                    }
+                                } else {
+                                    row()
+                                }
                             }
+                            item(key = "__timeline_bottom_anchor__") { Spacer(Modifier.height(1.dp)) }
                         }
-                        item(key = "__timeline_bottom_anchor__") { Spacer(Modifier.height(1.dp)) }
                     }
                 }
             }
@@ -1055,6 +1210,48 @@ fun SessionDetailScreen(
 }
 
 /**
+ * The session's top bar: back button · title · actions, laid out so the actions can never cover
+ * the back button.
+ *
+ * Material 3's `TopAppBar` measures its actions row against the bar's FULL width and places it
+ * flush right, so a row wider than (bar − back button) is drawn over the back button — which is
+ * how the bookmark icon came to sit on top of Back. Here the title takes the weight instead: the
+ * actions are measured against what is left after the back button, so they stop at its edge, and
+ * the title gets the rest. What the title is left with is then a matter of what the actions hold
+ * (see [EXPANDED_TOP_BAR_WIDTH_DP]).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SessionTopBar(
+    title: @Composable () -> Unit,
+    titleStyle: TextStyle,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    val colors = CodegTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(TopAppBarDefaults.windowInsets)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(
+                Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = stringResource(R.string.common_back),
+                tint = colors.textPrimary,
+            )
+        }
+        Box(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+            ProvideTextStyle(titleStyle.copy(color = colors.textPrimary)) { title() }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+    }
+}
+
+/**
  * Head-of-transcript row for the history still on the server. It is a status
  * line, not a button: the page is requested by scrolling near it, and a row that
  * looks tappable but loads on approach reads as broken when it starts by itself.
@@ -1083,13 +1280,28 @@ private fun OlderHistoryRow(loading: Boolean) {
     }
 }
 
+/** "New since your last visit" — a hairline with a label, above the first message read after it. */
+@Composable
+private fun UnreadDivider() {
+    val colors = CodegTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        HorizontalDivider(Modifier.weight(1f), color = colors.accent.copy(alpha = 0.45f))
+        Text(stringResource(R.string.session_new_messages), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colors.accent)
+        HorizontalDivider(Modifier.weight(1f), color = colors.accent.copy(alpha = 0.45f))
+    }
+}
+
 /** A circular "jump to latest" affordance, floated above the composer when scrolled up. */
 @Composable
 private fun JumpToLatestButton(onClick: () -> Unit) {
     val colors = CodegTheme.colors
     Box(
         Modifier
-            .size(40.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .background(colors.bgElevated.copy(alpha = 0.96f))
             .border(0.5.dp, colors.surfaceStroke, CircleShape)
@@ -1100,9 +1312,46 @@ private fun JumpToLatestButton(onClick: () -> Unit) {
             Icons.Rounded.ArrowDownward,
             contentDescription = stringResource(R.string.session_jump_to_latest),
             tint = colors.accent,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(22.dp),
         )
     }
+}
+
+/**
+ * The one row the composer dock's advisory strips fold into while a blocking card asks
+ * something: how many are hidden, and the tap that shows them.
+ */
+@Composable
+private fun ComposerFoldRow(count: Int, folded: Boolean, onToggle: () -> Unit) {
+    val colors = CodegTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.bgElevated.copy(alpha = 0.92f))
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.composer_more_status_toggle), onClick = onToggle)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            if (folded) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+            contentDescription = null,
+            tint = colors.textTertiary,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(pluralStringResource(R.plurals.composer_more_status, count, count), fontSize = 12.sp, color = colors.textSecondary)
+    }
+}
+
+/**
+ * The composer dock's advisory strips — what runs, the retry line, attachments, steering notes,
+ * the queue, the config banner. While [folded] they are not composed at all: a hidden strip
+ * costs nothing, and [ComposerFoldRow] is all the dock gives up for them.
+ */
+@Composable
+private fun ComposerStrips(folded: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    if (!folded) Column(content = content)
 }
 
 @Composable
@@ -1173,7 +1422,7 @@ private fun FeedbackNotesStrip(notes: List<FeedbackNote>) {
                 )
                 Text(
                     stringResource(if (note.isDelivered) R.string.feedback_read else R.string.feedback_waiting),
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = colors.textTertiary,
                 )
             }
@@ -1244,7 +1493,7 @@ private fun QueueStrip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text("#${index + 1}", fontSize = 11.sp, color = colors.textTertiary)
+                Text("#${index + 1}", fontSize = 12.sp, color = colors.textTertiary)
                 Text(
                     // Queued text is in its wire form; a mention reads as its label here.
                     ComposerReferenceCodec.foldLinks(item.text).ifEmpty {
@@ -1256,7 +1505,7 @@ private fun QueueStrip(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { onEdit(item.id) }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { onEdit(item.id) }, modifier = Modifier.size(40.dp)) {
                     Icon(
                         Icons.Rounded.Edit,
                         contentDescription = stringResource(R.string.queue_edit),
@@ -1264,7 +1513,7 @@ private fun QueueStrip(
                         modifier = Modifier.size(16.dp),
                     )
                 }
-                IconButton(onClick = { onRemove(item.id) }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { onRemove(item.id) }, modifier = Modifier.size(40.dp)) {
                     Icon(
                         Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.queue_remove),
@@ -1340,10 +1589,21 @@ private fun AttachmentStrip(attachments: List<Attachment>, onRemove: (String) ->
                 } else {
                     Box(Modifier.size(60.dp).clip(RoundedCornerShape(10.dp)).background(colors.codeSurface))
                 }
+                // A 24dp badge with a 44dp target: the thumbnail takes no taps of its own, so
+                // the overhang is harmless. No ripple — it would draw at the target's size.
                 Box(
-                    Modifier.align(Alignment.TopEnd).padding(2.dp).size(18.dp).clip(RoundedCornerShape(50)).background(colors.bg.copy(alpha = 0.7f)).clickable { onRemove(att.id) },
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(2.dp)
+                        .touchTarget(24.dp, 44.dp)
+                        .clip(CircleShape)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onRemove(att.id) },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_remove), tint = colors.textPrimary, modifier = Modifier.size(12.dp)) }
+                ) {
+                    Box(Modifier.size(24.dp).clip(CircleShape).background(colors.bg.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_remove), tint = colors.textPrimary, modifier = Modifier.size(14.dp))
+                    }
+                }
             }
         }
     }
@@ -1369,6 +1629,14 @@ private fun SessionFindBar(
     onClose: () -> Unit,
 ) {
     val colors = CodegTheme.colors
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Opened to type: the field takes the focus and the keyboard comes up with it, so the
+    // first tap is the query itself rather than a second tap on the field.
+    LaunchedEffect(Unit) {
+        focus.requestFocus()
+        keyboard?.show()
+    }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1378,9 +1646,24 @@ private fun SessionFindBar(
             value = query,
             onValueChange = onQuery,
             singleLine = true,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(focus)
+                // A hardware keyboard's Enter steps through the matches; the soft keyboard's
+                // action key does the same through [keyboardActions].
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown || (event.key != Key.Enter && event.key != Key.NumPadEnter) || matchCount == 0) {
+                        return@onPreviewKeyEvent false
+                    }
+                    if (event.isShiftPressed) onPrev() else onNext()
+                    true
+                },
             placeholder = { Text(stringResource(R.string.chat_find_hint), fontSize = 14.sp) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { if (matchCount > 0) onNext() }),
         )
+        // A fixed width: the count's digits change with the query, and a row that shifts under
+        // the arrow buttons makes them a moving target.
         Text(
             text = if (matchCount == 0) {
                 stringResource(R.string.chat_find_none)
@@ -1389,6 +1672,9 @@ private fun SessionFindBar(
             },
             fontSize = 12.sp,
             color = colors.textSecondary,
+            maxLines = 1,
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(min = 56.dp),
         )
         IconButton(onClick = onPrev, enabled = matchCount > 0) {
             Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = stringResource(R.string.chat_find_prev), tint = colors.textSecondary)
@@ -1402,30 +1688,12 @@ private fun SessionFindBar(
     }
 }
 
-/** The plain text a timeline row searches over (empty for rows with nothing to match). */
-private fun nodeFindText(node: TimelineNode): String = when (val c = node.content) {
-    is NodeContent.User -> EditResend.originalText(c.turn)
-    is NodeContent.AssistantBlock -> markdownBlockText(c.block)
-    is NodeContent.Reasoning -> c.text
-    else -> ""
-}
-
-private fun markdownBlockText(block: MarkdownBlock): String = when (block) {
-    is MarkdownBlock.Paragraph -> block.text
-    is MarkdownBlock.Heading -> block.text
-    is MarkdownBlock.BulletList -> block.items.joinToString(" ")
-    is MarkdownBlock.NumberedList -> block.items.joinToString(" ") { it.second }
-    is MarkdownBlock.Quote -> block.text
-    is MarkdownBlock.Code -> block.code
-    is MarkdownBlock.Table -> (block.header + block.rows.flatten()).joinToString(" ")
-    MarkdownBlock.Rule -> ""
-}
-
 /** A dialog listing this conversation's bookmarked messages; tapping one jumps to its turn. */
 @Composable
 private fun BookmarksDialog(
     bookmarks: List<Bookmark>,
     onJump: (String) -> Unit,
+    onRemove: (Bookmark) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = CodegTheme.colors
@@ -1441,20 +1709,36 @@ private fun BookmarksDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     bookmarks.forEach { bm ->
-                        Column(
+                        Row(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { onJump(bm.turnId) }
-                                .padding(8.dp),
+                                .padding(start = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = bm.snippet.ifBlank { "…" },
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                                fontSize = 13.sp,
-                                color = colors.textPrimary,
-                            )
+                            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                                Text(
+                                    text = bm.snippet.ifBlank { "…" },
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontSize = 13.sp,
+                                    color = colors.textPrimary,
+                                )
+                                Text(
+                                    text = RelativeTime.compact(Instant.ofEpochMilli(bm.at)),
+                                    fontSize = 12.sp,
+                                    color = colors.textTertiary,
+                                )
+                            }
+                            IconButton(onClick = { onRemove(bm) }) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.message_unbookmark),
+                                    tint = colors.textTertiary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
                 }

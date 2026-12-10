@@ -140,6 +140,9 @@ private const val GOAL_ACTIONS_RETRY_BASE_MS = 400L
 /** Consecutive history pages that add nothing before the loader row stops trying. */
 private const val MAX_PAGE_STALLS = 3
 
+/** History pages a jump to a message of unknown place may read before it gives up. */
+private const val MAX_REVEAL_PAGES = 10
+
 /** Status-line copy shown while the agent is thinking (no tool running). Hardcoded to
  *  match the send-flow literal — the transient status micro-copy is intentionally not
  *  localized (see the app's i18n notes). */
@@ -185,9 +188,20 @@ class SessionDetailViewModel @Inject constructor(
         val id = conversationId ?: return
         viewModelScope.launch {
             bookmarksStore.toggle(
-                Bookmark(conversationId = id, turnId = turnId, snippet = snippet.trim().take(240), at = System.currentTimeMillis()),
+                Bookmark(
+                    conversationId = id,
+                    turnId = turnId,
+                    snippet = snippet.trim().take(240),
+                    at = System.currentTimeMillis(),
+                    conversationTitle = _ui.value.summary?.trimmedTitle,
+                ),
             )
         }
+    }
+
+    /** Take [turnId] out of this conversation's bookmarks (the list's remove). */
+    fun removeBookmark(bookmark: Bookmark) {
+        viewModelScope.launch { bookmarksStore.remove(bookmark.conversationId, bookmark.turnId) }
     }
 
     /**
@@ -197,6 +211,15 @@ class SessionDetailViewModel @Inject constructor(
      */
     private val _savedDraft = MutableStateFlow<String?>(null)
     val savedDraft: StateFlow<String?> = _savedDraft.asStateFlow()
+
+    /**
+     * When this conversation was last opened on this device BEFORE this visit (epoch millis), or
+     * null when it never was. The transcript opens at the first message newer than that and
+     * draws its "new messages" line there ([firstUnreadNodeId]) — so it is read before the visit
+     * is noted, which [init] does at once.
+     */
+    private val _unreadSince = MutableStateFlow<Long?>(null)
+    val unreadSince: StateFlow<Long?> = _unreadSince.asStateFlow()
 
     /** Where this screen's composer draft lives. A conversation not created yet shares -1. */
     private val draftKey: Int get() = conversationIdArg ?: -1
@@ -240,6 +263,9 @@ class SessionDetailViewModel @Inject constructor(
 
     /** A find query handed in by the global search, applied as the screen opens. */
     val initialFind: String? = savedStateHandle.get<String>("find")?.takeIf { it.isNotBlank() }
+
+    /** A message to open on, handed in by the bookmarks list: the transcript pages to it. */
+    val initialTurn: String? = savedStateHandle.get<String>("turn")?.takeIf { it.isNotBlank() }
 
     private var profile: ServerProfile? = null
     private var client: CodegClient? = null
@@ -501,6 +527,7 @@ class SessionDetailViewModel @Inject constructor(
         // list's unread dot. A conversation created later by the first send starts with none.
         viewModelScope.launch {
             _savedDraft.value = drafts.load(draftKey)
+            _unreadSince.value = readState.lastOpened.first()[draftKey]
             readState.markOpened(draftKey)
         }
         // "Waiting for you" for the lists (U11): what this screen's connection is parked on,
@@ -2394,12 +2421,14 @@ class SessionDetailViewModel @Inject constructor(
 
     /**
      * Take the transcript to [turnId] (the navigator's jump): page the history in through
-     * [turnIndex] first when it sits above the window, then scroll there. The latest jump
-     * wins — an earlier one still paging is dropped.
+     * [turnIndex] first when it sits above the window, then scroll there. A null [turnIndex]
+     * (a bookmark opened from the list, whose place in the transcript isn't known) pages until
+     * the turn is in, up to [MAX_REVEAL_PAGES]. The latest jump wins — an earlier one still
+     * paging is dropped.
      */
     fun revealTurn(turnId: String, turnIndex: Int?) {
         revealJob?.cancel()
-        if (turnIndex == null || _ui.value.turns.any { it.id == turnId } || _ui.value.localTurns.any { it.id == turnId }) {
+        if (_ui.value.turns.any { it.id == turnId } || _ui.value.localTurns.any { it.id == turnId }) {
             _ui.update { it.copy(scrollToTurn = TurnScroll(turnId, (it.scrollToTurn?.epoch ?: 0) + 1), revealingTurnId = null) }
             return
         }
@@ -2410,12 +2439,17 @@ class SessionDetailViewModel @Inject constructor(
             try {
                 // An ordinary page in flight would race this one for the same seam.
                 pagingJob?.join()
+                var pages = 0
                 while (true) {
                     val loaded = _ui.value.window ?: break
-                    if (loaded.offset <= turnIndex) break
+                    // A known place: stop once the window reaches it. An unknown one: until the
+                    // turn is in, the history runs out, or the search has gone on long enough.
+                    if (turnIndex != null && loaded.offset <= turnIndex) break
+                    if (turnIndex == null && (pages++ >= MAX_REVEAL_PAGES || !loaded.hasOlder)) break
                     val generation = bumpFetchGeneration()
                     _ui.update { it.copy(loadingOlder = true) }
-                    val page = orNull { c.conversationTurnsPage(id, loaded.offset, maxOf(loaded.offset - turnIndex, OLDER_TURNS_PAGE_SIZE)) }
+                    val size = turnIndex?.let { maxOf(loaded.offset - it, OLDER_TURNS_PAGE_SIZE) } ?: OLDER_TURNS_PAGE_SIZE
+                    val page = orNull { c.conversationTurnsPage(id, loaded.offset, size) }
                     _ui.update { it.copy(loadingOlder = false) }
                     if (page == null) break
                     if (!isLatestFetch(generation)) break
@@ -2427,6 +2461,7 @@ class SessionDetailViewModel @Inject constructor(
                         }
                         is PageMerge.Drop -> break
                     }
+                    if (_ui.value.turns.any { it.id == turnId }) break
                 }
                 if (_ui.value.turns.any { it.id == turnId }) {
                     _ui.update { it.copy(scrollToTurn = TurnScroll(turnId, (it.scrollToTurn?.epoch ?: 0) + 1)) }

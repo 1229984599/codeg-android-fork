@@ -64,7 +64,7 @@ fun InlineImage(image: ImageData, caption: String?, modifier: Modifier = Modifie
         if (!caption.isNullOrBlank()) {
             Text(
                 caption,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontStyle = FontStyle.Italic,
                 color = colors.textTertiary,
                 modifier = Modifier.padding(top = 4.dp),

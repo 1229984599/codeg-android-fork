@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -62,17 +64,22 @@ fun PlanApprovalCard(
     planMarkdown: String,
     onAnswer: (PlanApprovalDecision, String?) -> Unit,
     modifier: Modifier = Modifier,
+    /** The soft keyboard is up: the plan folds to a line (see [rememberBlockingBody]). */
+    keyboardUp: Boolean = false,
 ) {
     val colors = CodegTheme.colors
     val plan = planMarkdown.trim()
     var submitting by remember(planMarkdown) { mutableStateOf(false) }
     var changesOpen by remember(planMarkdown) { mutableStateOf(false) }
     var feedback by remember(planMarkdown) { mutableStateOf("") }
+    val bodyOpen = rememberBlockingBody(planMarkdown, keyboardUp)
     val notes = feedback.trim()
+    val haptics = LocalHapticFeedback.current
 
     fun submit(decision: PlanApprovalDecision, text: String?) {
         if (submitting) return
         submitting = true
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         onAnswer(decision, text)
     }
 
@@ -100,10 +107,12 @@ fun PlanApprovalCard(
         // way), so it gets an explicit notice instead of a blank card.
         if (plan.isEmpty()) {
             Text(stringResource(R.string.plan_approval_empty), fontSize = 13.sp, color = colors.textTertiary)
-        } else {
+        } else if (bodyOpen.value) {
             Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                 MarkdownContent(plan)
             }
+        } else {
+            BlockingBodyFolded(summary = plan.lineSequence().firstOrNull(), onExpand = { bodyOpen.value = true })
         }
 
         AnimatedVisibility(changesOpen) {

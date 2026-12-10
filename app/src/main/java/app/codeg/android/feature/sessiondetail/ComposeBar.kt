@@ -51,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -118,6 +120,7 @@ fun ComposeBar(
     suggestions: ComposerSuggestions? = null,
 ) {
     val colors = CodegTheme.colors
+    val haptics = LocalHapticFeedback.current
     // The field keeps its own selection (the menus read the caret); the text stays the
     // caller's. An outside change — a send clearing it, a restored draft — puts the caret at
     // the end.
@@ -366,7 +369,11 @@ fun ComposeBar(
             }
 
             FilledIconButton(
-                onClick = { if (isInFlight) onStop() else onSend() },
+                onClick = {
+                    // A send and a stop are both a deliberate, irreversible tap: say so.
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (isInFlight) onStop() else onSend()
+                },
                 enabled = canSend || isInFlight,
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = sendContainer,

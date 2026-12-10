@@ -1792,6 +1792,14 @@
         <item quantity="other">Its %d images are sent again with it</item>
     </plurals>
     <string name="message_menu_label">Message actions</string>
+    <string name="reply_menu_label">Reply actions</string>
+    <plurals name="composer_more_status">
+        <item quantity="one">%d more status row</item>
+        <item quantity="other">%d more status rows</item>
+    </plurals>
+    <string name="composer_more_status_toggle">Show or hide the status rows</string>
+    <string name="blocking_show_details">Show details</string>
+    <string name="session_new_messages">New since your last visit</string>
     <string name="message_refill_composer">Fill composer</string>
     <string name="message_resend">Resend</string>
     <string name="message_copy_plain">Copy as plain text</string>
@@ -1799,8 +1807,16 @@
     <string name="message_bookmark">Bookmark</string>
     <string name="message_unbookmark">Remove bookmark</string>
     <string name="session_mark_read">Mark as read</string>
+    <string name="sessions_mark_all_read">Mark all as read</string>
+    <string name="sessions_filter_status">Status</string>
+    <string name="sessions_filter_running">Running</string>
+    <string name="sessions_filter_awaiting">Waiting for me</string>
+    <string name="sessions_filter_unread">Unread</string>
     <string name="bookmarks_title">Bookmarked</string>
     <string name="bookmarks_empty">No bookmarked messages in this conversation</string>
+    <string name="bookmarks_all_empty">No bookmarked messages yet</string>
+    <string name="bookmarks_all_empty_hint">Star a message from its menu, or a reply from its footer, and it shows up here.</string>
+    <string name="bookmarks_conversation_fallback">Conversation #%1$d</string>
     <string name="ask_about_this">Ask about this</string>
     <string name="ask_action">Ask</string>
     <string name="awaiting_permission">Needs your permission</string>

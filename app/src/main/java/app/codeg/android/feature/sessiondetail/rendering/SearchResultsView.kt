@@ -59,7 +59,7 @@ fun SearchResultsView(parsed: SearchOutput.Parsed, query: String?, raw: String) 
             Text(
                 text = summary(parsed),
                 fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.textTertiary,
                 modifier = Modifier.weight(1f),
@@ -91,12 +91,12 @@ fun SearchResultsView(parsed: SearchOutput.Parsed, query: String?, raw: String) 
                 if (parsed.hiddenCount > 0) {
                     Text(
                         stringResource(R.string.search_results_more, parsed.hiddenCount),
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = colors.textTertiary,
                     )
                 }
                 parsed.notes.forEach { note ->
-                    Text(note, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = colors.textTertiary)
+                    Text(note, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = colors.textTertiary)
                 }
             }
         }
@@ -137,7 +137,7 @@ private fun MatchRow(line: SearchOutput.MatchLine, query: String?) {
         Text(
             text = line.line?.toString().orEmpty(),
             fontFamily = FontFamily.Monospace,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             color = colors.textTertiary,
             textAlign = TextAlign.End,
             modifier = Modifier.width(44.dp).padding(end = 8.dp),

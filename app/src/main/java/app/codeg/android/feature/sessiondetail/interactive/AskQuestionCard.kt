@@ -43,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -77,6 +79,9 @@ fun AskQuestionCard(
     onSubmit: (QuestionAnswer) -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The soft keyboard is up: a question that has just arrived folds to its header row, as
+     *  the other blocking cards' bodies do. The header's own toggle still opens it. */
+    keyboardUp: Boolean = false,
 ) {
     val colors = CodegTheme.colors
     val selections = remember(questions) { mutableStateMapOf<String, Set<String>>() }
@@ -86,7 +91,10 @@ fun AskQuestionCard(
     // A replacement set renders into the same card: it opens (and stays open if the old one ever
     // comes back). Reading the fold by id already shows it open from its first frame.
     LaunchedEffect(questionId) { fold = fold.present(questionId) }
+    // After `present`, so a set that has just arrived is what folds.
+    LaunchedEffect(questionId, keyboardUp) { if (keyboardUp) fold = AskQuestionFold(questionId) }
     val collapsed = fold.isCollapsed(questionId)
+    val haptics = LocalHapticFeedback.current
 
     val canSubmit = questions.all { isAnswered(it, selections[it.id].orEmpty(), otherText[it.id].orEmpty()) } &&
         !submitting
@@ -167,6 +175,7 @@ fun AskQuestionCard(
             Button(
                 onClick = {
                     submitting = true
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     onSubmit(buildAnswer(questions, selections, otherText))
                 },
                 enabled = canSubmit,
@@ -201,7 +210,7 @@ private fun QuestionBlock(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 if (question.multiSelect) stringResource(R.string.ask_badge_multiple) else stringResource(R.string.ask_badge_single),
-                fontSize = 9.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.textTertiary,
                 modifier = Modifier
@@ -210,7 +219,7 @@ private fun QuestionBlock(
                     .padding(horizontal = 5.dp, vertical = 1.dp),
             )
             if (showHeader && question.header.isNotEmpty()) {
-                Text(question.header, fontSize = 11.sp, color = colors.textTertiary)
+                Text(question.header, fontSize = 12.sp, color = colors.textTertiary)
             }
         }
         Text(question.question, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.textPrimary)
@@ -298,7 +307,7 @@ private fun OptionRow(label: String, description: String, checked: Boolean, mult
         }
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 13.sp, color = colors.textPrimary)
-            if (description.isNotEmpty()) Text(description, fontSize = 11.sp, color = colors.textTertiary)
+            if (description.isNotEmpty()) Text(description, fontSize = 12.sp, color = colors.textTertiary)
         }
     }
 }

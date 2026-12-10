@@ -29,9 +29,14 @@ class ReadStateStore @Inject constructor(
         }.toMap()
     }
 
-    suspend fun markOpened(conversationId: Int, at: Long = System.currentTimeMillis()) {
-        if (conversationId < 0) return
-        dataStore.edit { it[longPreferencesKey("$PREFIX$conversationId")] = at }
+    suspend fun markOpened(conversationId: Int, at: Long = System.currentTimeMillis()) =
+        markOpened(listOf(conversationId), at)
+
+    /** Several at once, in one write ("mark all as read"). */
+    suspend fun markOpened(conversationIds: Collection<Int>, at: Long = System.currentTimeMillis()) {
+        val ids = conversationIds.filter { it >= 0 }
+        if (ids.isEmpty()) return
+        dataStore.edit { prefs -> ids.forEach { id -> prefs[longPreferencesKey("$PREFIX$id")] = at } }
     }
 
     private companion object {

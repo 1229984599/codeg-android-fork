@@ -40,6 +40,18 @@ import kotlinx.coroutines.delay
 private const val SUMMARY_SETTLE_MS = 2_500L
 
 /**
+ * What the top bar's actions row holds around the summary, in dp: the back button and its inset
+ * (52), the four icons (4 × 48), this button's own padding around the avatar (50), the title's
+ * inset (8), the actions' end inset (4) and the least a title should keep (112). The summary
+ * gets the width left over, up to [SUMMARY_MAX_DP] — so a long model name truncates instead of
+ * squeezing the title out.
+ */
+private const val SUMMARY_RESERVE_DP = 418
+
+/** The most the summary takes however wide the bar is. */
+private const val SUMMARY_MAX_DP = 240
+
+/**
  * The options button in the session's top bar: the agent's avatar followed by its current
  * settings at a glance — "Opus 5.5 / High / Plan", codeg 0.44's merged settings chip
  * (`session-settings-picker.tsx`). Tapping it opens [AgentOptionsSheet].
@@ -57,6 +69,9 @@ internal fun AgentOptionsButton(
     /** The sheet runs its own (fuller) reads while it is open. */
     sheetOpen: Boolean,
     conversationId: Int?,
+    /** The settings summary beside the avatar. Off where the top bar has no room for it (a
+     *  phone): the values are in the sheet, and are still read aloud from here. */
+    showSummary: Boolean = true,
     onClick: () -> Unit,
 ) {
     val summary by viewModel.optionsSummary.collectAsStateWithLifecycle()
@@ -81,14 +96,20 @@ internal fun AgentOptionsButton(
         viewModel.refreshLiveSelectors()
     }
 
-    // A phone's top bar shares its row with the back button, the title and the actions, so the
-    // values stay short there and long ones truncate.
-    val maxSummaryWidth = if (LocalConfiguration.current.screenWidthDp >= 600) 240.dp else 116.dp
+    // The summary is the only elastic part of the row, so it is capped to what leaves the title
+    // a readable width (the bar's budget is in SessionDetailScreen). It is only shown from
+    // 600dp up, where the cap is 182dp.
+    val maxSummaryWidth = (LocalConfiguration.current.screenWidthDp - SUMMARY_RESERVE_DP)
+        .coerceIn(0, SUMMARY_MAX_DP)
+        .dp
     val label = stringResource(R.string.session_agent_options)
+    val summaryShown = showSummary && parts.isNotEmpty()
     Row(
         Modifier
-            .heightIn(min = 40.dp)
-            .clip(RoundedCornerShape(20.dp))
+            // A real touch target for the avatar alone, the M3 icon-button size.
+            .heightIn(min = 48.dp)
+            .widthIn(min = 48.dp)
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = label
@@ -98,10 +119,12 @@ internal fun AgentOptionsButton(
             }
             .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        // Alone, the avatar sits in the middle of its target; beside the summary the row is as
+        // wide as what it says.
+        horizontalArrangement = if (summaryShown) Arrangement.spacedBy(6.dp) else Arrangement.Center,
     ) {
         AgentAvatar(agent, size = 28.dp)
-        if (parts.isNotEmpty()) {
+        if (summaryShown) {
             SettingsSummary(parts, Modifier.widthIn(max = maxSummaryWidth).padding(end = 4.dp))
         }
     }

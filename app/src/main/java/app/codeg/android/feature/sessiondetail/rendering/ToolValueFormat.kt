@@ -311,7 +311,7 @@ object ToolFieldLabel {
 fun ToolFieldInline(label: String, value: String) {
     val colors = CodegTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textTertiary)
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textTertiary)
         Text(
             value,
             fontFamily = FontFamily.Monospace,
@@ -327,7 +327,7 @@ fun ToolFieldInline(label: String, value: String) {
 fun ToolFieldBlock(label: String, content: @Composable () -> Unit) {
     val colors = CodegTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textTertiary)
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textTertiary)
         content()
     }
 }
@@ -421,7 +421,7 @@ fun FileBodyView(file: ReadOutputFormat.File, collapsedLineLimit: Int = 60) {
             Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("FILE", fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textTertiary)
+            Text("FILE", fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textTertiary)
             Row(Modifier.weight(1f)) {}
             CopyButton(content)
         }
@@ -450,7 +450,7 @@ fun FileBodyView(file: ReadOutputFormat.File, collapsedLineLimit: Int = 60) {
         if (isLong) {
             Text(
                 if (expanded) stringResource(R.string.code_show_less) else stringResource(R.string.code_show_more_lines, lines.size - collapsedLineLimit),
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.accent,
                 modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -477,12 +477,12 @@ fun ToolErrorOutput(output: String) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Icon(Icons.Rounded.ErrorOutline, null, tint = colors.danger, modifier = Modifier.size(13.dp))
-            Text(stringResource(R.string.tool_error_output), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.danger)
+            Text(stringResource(R.string.tool_error_output), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.danger)
         }
         if (fields != null) {
             fields.forEach { (key, value) ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(key.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.danger.copy(alpha = 0.7f))
+                    Text(key.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.danger.copy(alpha = 0.7f))
                     Text(value, fontFamily = FontFamily.Monospace, fontSize = 11.5.sp, color = colors.danger.copy(alpha = 0.92f))
                 }
             }

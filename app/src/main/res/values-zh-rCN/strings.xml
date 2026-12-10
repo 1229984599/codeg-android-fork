@@ -1747,6 +1747,13 @@
         <item quantity="other">这条消息里的 %d 张图片会一起重新发送</item>
     </plurals>
     <string name="message_menu_label">消息操作</string>
+    <string name="reply_menu_label">回复操作</string>
+    <plurals name="composer_more_status">
+        <item quantity="other">另有 %d 条状态</item>
+    </plurals>
+    <string name="composer_more_status_toggle">显示或隐藏状态条</string>
+    <string name="blocking_show_details">显示详情</string>
+    <string name="session_new_messages">上次查看之后的新消息</string>
     <string name="message_refill_composer">填入输入框</string>
     <string name="message_resend">重新发送</string>
     <string name="message_copy_plain">复制为纯文本</string>
@@ -1754,8 +1761,16 @@
     <string name="message_bookmark">收藏</string>
     <string name="message_unbookmark">取消收藏</string>
     <string name="session_mark_read">标为已读</string>
+    <string name="sessions_mark_all_read">全部标为已读</string>
+    <string name="sessions_filter_status">状态</string>
+    <string name="sessions_filter_running">运行中</string>
+    <string name="sessions_filter_awaiting">等待我</string>
+    <string name="sessions_filter_unread">未读</string>
     <string name="bookmarks_title">收藏的消息</string>
     <string name="bookmarks_empty">本对话还没有收藏的消息</string>
+    <string name="bookmarks_all_empty">还没有收藏的消息</string>
+    <string name="bookmarks_all_empty_hint">在消息菜单里，或在回复底部点收藏，就会出现在这里。</string>
+    <string name="bookmarks_conversation_fallback">会话 #%1$d</string>
     <string name="ask_about_this">就此提问</string>
     <string name="ask_action">提问</string>
     <string name="awaiting_permission">待你授权</string>

@@ -282,7 +282,7 @@ fun DelegationCard(vm: ToolCallVM, model: DelegationModel, modifier: Modifier = 
                         Text(
                             "#${it.take(8)}",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             lineHeight = 14.sp,
                             color = colors.textTertiary,
                             maxLines = 1,
@@ -409,7 +409,7 @@ private fun DelegationProgressLine(model: DelegationModel) {
 
 @Composable
 private fun DetailLabel(text: String) {
-    Text(text, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, color = CodegTheme.colors.textTertiary)
+    Text(text, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = CodegTheme.colors.textTertiary)
 }
 
 /** The panel a delegation opens to: what was handed over, where, why again, and what came back. */
@@ -534,7 +534,7 @@ private fun ClippedMarkdown(markdown: String, id: String) {
             ) {
                 Text(
                     stringResource(if (expanded) R.string.plan_document_show_less else R.string.plan_document_show_more),
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = colors.textSecondary,
                 )
@@ -648,7 +648,7 @@ private fun CheckRow(row: DelegationParse.TaskRow?, cancel: Boolean, key: String
                     modifier = Modifier.weight(1f),
                 )
                 if ((row?.checks ?: 0) > 1) {
-                    Text("×${row!!.checks}", fontSize = 11.sp, lineHeight = 14.sp, color = colors.textTertiary, maxLines = 1)
+                    Text("×${row!!.checks}", fontSize = 12.sp, lineHeight = 16.sp, color = colors.textTertiary, maxLines = 1)
                 }
                 CheckStatusWord(badge, row?.badge?.errorCode, report?.durationMs)
                 if (text != null) Chevron(expanded)

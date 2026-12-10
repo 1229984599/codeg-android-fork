@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,7 +66,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -79,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.codeg.android.R
+import app.codeg.android.core.designsystem.component.touchTarget
 import app.codeg.android.core.model.AgentType
 import app.codeg.android.feature.sessiondetail.ReplyFork
 import app.codeg.android.core.common.RelativeTime
@@ -195,7 +199,7 @@ fun NodeBody(node: TimelineNode, modifier: Modifier = Modifier) {
         is NodeContent.GoalRun -> GoalRunRow(c, modifier, disclosureKey = node.id)
         is NodeContent.Unsupported -> Text(
             stringResource(R.string.timeline_unsupported_block, c.type),
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             color = CodegTheme.colors.textTertiary,
             modifier = modifier,
         )
@@ -225,19 +229,20 @@ private fun UserNodeBody(turn: MessageTurn, modifier: Modifier) {
                 .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            // The actions move off the long press (which now selects text) onto this ⋮.
+            // The actions move off the long press (which now selects text) onto this ⋮. A 22dp
+            // icon takes a 40dp target: the row keeps its height, and the bubble's clip trims
+            // the few dp that would fall outside it.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Icon(
-                    Icons.Rounded.MoreVert,
-                    contentDescription = menuLabel,
-                    tint = colors.textTertiary,
-                    modifier = Modifier
-                        .size(22.dp)
+                Box(
+                    Modifier
+                        .touchTarget(22.dp, 40.dp)
                         .clip(CircleShape)
-                        .clickable { menu = true }
-                        .semantics { onLongClick(menuLabel) { menu = true; true } }
-                        .padding(2.dp),
-                )
+                        .clickable(role = Role.Button) { menu = true }
+                        .semantics { onLongClick(menuLabel) { menu = true; true } },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = menuLabel, tint = colors.textTertiary, modifier = Modifier.size(18.dp))
+                }
             }
             // Freely selectable: copy any part of a sent message, not just the whole thing.
             AskSelectionContainer(actions.onAsk) {
@@ -338,11 +343,10 @@ private fun SystemNodeBody(turn: MessageTurn, modifier: Modifier) {
     )
 }
 
-/** Per-reply action + metadata row: Copy · jump-to-question · model · time/tokens. */
+/** Per-reply action + metadata row: Copy · ⋯ (everything else) · model · time/tokens. */
 @Composable
 private fun TurnFooter(footer: NodeContent.Footer, agent: AgentType, modifier: Modifier) {
     val turn = footer.turn
-    val questionId = footer.questionId
     val colors = CodegTheme.colors
     // Copy text joins every block → memoize it. Meta stays live so the relative time
     // ("47m") keeps ticking rather than freezing at whatever it was when first composed.
@@ -361,34 +365,111 @@ private fun TurnFooter(footer: NodeContent.Footer, agent: AgentType, modifier: M
     Row(
         modifier.fillMaxWidth().padding(top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (copyText.isNotEmpty()) CopyButton(copyText)
-        val onToggleBookmark = LocalMessageActions.current.onToggleBookmark
-        if (onToggleBookmark != null && copyText.isNotEmpty()) {
-            val starred = turn.id in LocalMessageActions.current.bookmarkedTurnIds
-            Row(
-                Modifier.clip(RoundedCornerShape(6.dp)).clickable { onToggleBookmark(turn.id, copyText) }.padding(4.dp),
-            ) {
-                Icon(
-                    if (starred) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                    contentDescription = stringResource(if (starred) R.string.message_unbookmark else R.string.message_bookmark),
-                    tint = if (starred) colors.accent else colors.textTertiary,
-                    modifier = Modifier.size(15.dp),
+        if (copyText.isNotEmpty()) CopyButton(copyText, Modifier.heightIn(min = 44.dp))
+        FooterActionsMenu(footer, agent, copyText)
+        // The model name takes the gap and gives way first: the meta is measured before it, so
+        // it keeps its full width however long the model name is.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            turn.model?.takeIf { it.isNotBlank() }?.let {
+                Text(it, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Text(meta, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colors.textTertiary, maxLines = 1)
+    }
+}
+
+/**
+ * What a reply's footer offers beyond copy, behind one ⋯: bookmark, ask, make a to-do, jump to
+ * the question, fork. They were inline 11sp labels, about 20dp tall and up to six across — real
+ * touch targets don't fit in that row, and a thumb brushing it is how a fork came to need a
+ * confirm dialog.
+ */
+@Composable
+private fun FooterActionsMenu(footer: NodeContent.Footer, agent: AgentType, copyText: String) {
+    val colors = CodegTheme.colors
+    val actions = LocalMessageActions.current
+    val scroll = LocalTimelineScroll.current
+    val forkControl = LocalForkControl.current
+    val hasText = copyText.isNotEmpty()
+    val onToggleBookmark = actions.onToggleBookmark?.takeIf { hasText }
+    val onAsk = actions.onAsk?.takeIf { hasText }
+    val onCreateTask = actions.onCreateTask?.takeIf { hasText }
+    val questionId = footer.questionId
+    val fork = footer.forkOffer(agent)?.takeIf { forkControl.onFork != null }
+    if (onToggleBookmark == null && onAsk == null && onCreateTask == null && questionId == null && fork == null) return
+
+    var menu by remember { mutableStateOf(false) }
+    var confirmFork by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.reply_menu_label), tint = colors.textTertiary, modifier = Modifier.size(18.dp))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (onToggleBookmark != null) {
+                val starred = footer.turn.id in actions.bookmarkedTurnIds
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (starred) R.string.message_unbookmark else R.string.message_bookmark)) },
+                    leadingIcon = { Icon(if (starred) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = null) },
+                    onClick = { menu = false; onToggleBookmark(footer.turn.id, copyText) },
+                )
+            }
+            if (onAsk != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.ask_about_this)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null) },
+                    onClick = { menu = false; onAsk(copyText) },
+                )
+            }
+            if (onCreateTask != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.board_create_from_message)) },
+                    leadingIcon = { Icon(Icons.Rounded.AddTask, contentDescription = null) },
+                    onClick = { menu = false; onCreateTask(copyText) },
+                )
+            }
+            if (questionId != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.timeline_scroll_to_question)) },
+                    leadingIcon = { Icon(Icons.Rounded.ArrowUpward, contentDescription = null) },
+                    onClick = { menu = false; scroll(questionId) },
+                )
+            }
+            if (fork != null) {
+                val blocked = when {
+                    forkControl.busy -> R.string.fork_busy
+                    !fork.ready -> R.string.fork_not_ready
+                    else -> null
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.fork_from_here)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.CallSplit, contentDescription = null) },
+                    // Kept in the menu while it can't go out, saying why on tap (the desktop greys it).
+                    modifier = Modifier.alpha(if (blocked != null) 0.5f else 1f),
+                    onClick = {
+                        menu = false
+                        if (blocked != null) forkControl.onBlocked(blocked) else confirmFork = true
+                    },
                 )
             }
         }
-        val onAsk = LocalMessageActions.current.onAsk
-        if (onAsk != null && copyText.isNotEmpty()) AskButton { onAsk(copyText) }
-        val onCreateTask = LocalMessageActions.current.onCreateTask
-        if (onCreateTask != null && copyText.isNotEmpty()) CreateTaskButton { onCreateTask(copyText) }
-        if (questionId != null) JumpToQuestionButton(questionId)
-        footer.forkOffer(agent)?.let { ForkButton(it) }
-        Spacer(Modifier.weight(1f))
-        turn.model?.takeIf { it.isNotBlank() }?.let {
-            Text(it, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Text(meta, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = colors.textTertiary, maxLines = 1)
+    }
+    // A fork renames this conversation and moves it onto a new session: confirmed, as it was
+    // when it sat in the footer.
+    if (confirmFork && fork != null) {
+        AlertDialog(
+            onDismissRequest = { confirmFork = false },
+            containerColor = colors.bgElevated,
+            title = { Text(stringResource(R.string.fork_confirm_title), color = colors.textPrimary) },
+            text = { Text(stringResource(R.string.fork_confirm_message), color = colors.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = { confirmFork = false; forkControl.onFork?.invoke(fork.forkFromTurnId) }) {
+                    Text(stringResource(R.string.fork_confirm), color = colors.accent)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmFork = false }) { Text(stringResource(R.string.common_cancel), color = colors.textSecondary) } },
+        )
     }
 }
 
@@ -398,12 +479,17 @@ private fun TurnFooter(footer: NodeContent.Footer, agent: AgentType, modifier: M
 private fun CopyButton(text: String, modifier: Modifier = Modifier) {
     val colors = CodegTheme.colors
     val clipboard = LocalClipboardManager.current
+    val haptics = LocalHapticFeedback.current
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
     Row(
         modifier
             .clip(RoundedCornerShape(6.dp))
-            .clickable { clipboard.setText(AnnotatedString(text)); copied = true }
+            .clickable {
+                clipboard.setText(AnnotatedString(text))
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                copied = true
+            }
             .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -416,107 +502,7 @@ private fun CopyButton(text: String, modifier: Modifier = Modifier) {
                 modifier = Modifier.size(13.dp),
             )
         }
-        Text(if (copied) stringResource(R.string.timeline_copied) else stringResource(R.string.timeline_copy), fontSize = 11.sp, color = colors.textTertiary)
-    }
-}
-
-/**
- * Fork the session at this reply (web `TurnStats`' fork action). Confirmed first: on a phone the
- * footer is easy to brush, and a fork renames this conversation and moves it onto a new session.
- * Dimmed while it can't go out, and a tap then says why.
- */
-@Composable
-private fun ForkButton(offer: ReplyFork.Offer) {
-    val control = LocalForkControl.current
-    val onFork = control.onFork ?: return
-    val colors = CodegTheme.colors
-    var confirm by remember { mutableStateOf(false) }
-    val blocked = when {
-        control.busy -> R.string.fork_busy
-        !offer.ready -> R.string.fork_not_ready
-        else -> null
-    }
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .clickable(role = Role.Button) { if (blocked != null) control.onBlocked(blocked) else confirm = true }
-            .alpha(if (blocked != null) 0.45f else 1f)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Icon(Icons.AutoMirrored.Rounded.CallSplit, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(13.dp))
-        Text(stringResource(R.string.fork_from_here), fontSize = 11.sp, color = colors.textTertiary)
-    }
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            containerColor = colors.bgElevated,
-            title = { Text(stringResource(R.string.fork_confirm_title), color = colors.textPrimary) },
-            text = { Text(stringResource(R.string.fork_confirm_message), color = colors.textSecondary) },
-            confirmButton = {
-                TextButton(onClick = { confirm = false; onFork(offer.forkFromTurnId) }) { Text(stringResource(R.string.fork_confirm), color = colors.accent) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.common_cancel), color = colors.textSecondary) }
-            },
-        )
-    }
-}
-
-/** Ask about this reply (an ask conversation quoting it), beside Copy. */
-@Composable
-private fun AskButton(onClick: () -> Unit) {
-    val colors = CodegTheme.colors
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(13.dp))
-        Text(stringResource(R.string.ask_action), fontSize = 11.sp, color = colors.textTertiary)
-    }
-}
-
-/** "Make a to-do of this reply" (desktop `turn-stats` "Create task from message"). */
-@Composable
-private fun CreateTaskButton(onClick: () -> Unit) {
-    val colors = CodegTheme.colors
-    val label = stringResource(R.string.board_create_from_message)
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Icon(Icons.Rounded.AddTask, contentDescription = label, tint = colors.textTertiary, modifier = Modifier.size(13.dp))
-        Text(stringResource(R.string.board_create_from_message_short), fontSize = 11.sp, color = colors.textTertiary)
-    }
-}
-
-@Composable
-private fun JumpToQuestionButton(questionId: String) {
-    val scroll = LocalTimelineScroll.current
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .clickable { scroll(questionId) }
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Icon(
-            Icons.Rounded.ArrowUpward,
-            contentDescription = stringResource(R.string.timeline_scroll_to_question),
-            tint = CodegTheme.colors.textTertiary,
-            modifier = Modifier.size(13.dp),
-        )
-        Text(stringResource(R.string.timeline_question), fontSize = 11.sp, color = CodegTheme.colors.textTertiary)
+        Text(if (copied) stringResource(R.string.timeline_copied) else stringResource(R.string.timeline_copy), fontSize = 12.sp, color = colors.textTertiary)
     }
 }
 
@@ -597,8 +583,8 @@ fun ContextCompactionDivider(part: RenderPart.Compaction, modifier: Modifier = M
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 val tint = if (part.failed) colors.danger else colors.textTertiary
                 Icon(Icons.Rounded.Archive, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
-                Text(label, fontSize = 11.sp, color = tint)
-                if (duration != null) Text("· $duration", fontSize = 11.sp, color = colors.textTertiary.copy(alpha = 0.75f))
+                Text(label, fontSize = 12.sp, color = tint)
+                if (duration != null) Text("· $duration", fontSize = 12.sp, color = colors.textTertiary.copy(alpha = 0.75f))
                 if (summary != null) {
                     Row(
                         Modifier
@@ -607,7 +593,7 @@ fun ContextCompactionDivider(part: RenderPart.Compaction, modifier: Modifier = M
                             .padding(horizontal = 4.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.compaction_summary), fontSize = 11.sp, color = colors.textTertiary)
+                        Text(stringResource(R.string.compaction_summary), fontSize = 12.sp, color = colors.textTertiary)
                         Icon(
                             if (summaryOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                             contentDescription = null,
@@ -704,7 +690,7 @@ private fun ErrorDetailsDisclosure(details: String) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = colors.danger.copy(alpha = 0.85f))
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colors.danger.copy(alpha = 0.85f))
             Icon(
                 if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                 contentDescription = null,
@@ -724,7 +710,7 @@ private fun ErrorDetailsDisclosure(details: String) {
                 Text(
                     details.take(MAX_ERROR_DETAIL_CHARS),
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = colors.textSecondary,
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     softWrap = false,

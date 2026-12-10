@@ -135,13 +135,13 @@ private fun PlainToolCallCard(vm: ToolCallVM, modifier: Modifier, nested: Boolea
             vm.diffFiles?.let { files ->
                 val adds = files.sumOf { it.additions }
                 val dels = files.sumOf { it.deletions }
-                if (adds > 0) Text("+$adds", color = SuccessGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                if (dels > 0) Text("−$dels", color = colors.danger, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                if (adds > 0) Text("+$adds", color = SuccessGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                if (dels > 0) Text("−$dels", color = colors.danger, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
             if (live.showsApproval) live.approval?.let { ApprovalChip(it) }
             when {
-                live.awaiting -> Text(stringResource(R.string.activity_needs_you), color = ToolWarning, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                live.declined -> Text(stringResource(R.string.activity_declined), color = colors.danger, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                live.awaiting -> Text(stringResource(R.string.activity_needs_you), color = ToolWarning, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                live.declined -> Text(stringResource(R.string.activity_declined), color = colors.danger, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             if (hasBody) {
                 Icon(
@@ -292,7 +292,7 @@ private fun PlanDocumentBody(markdown: String, id: String) {
             Icon(Icons.Rounded.Checklist, null, tint = colors.textTertiary, modifier = Modifier.size(13.dp))
             Text(
                 stringResource(R.string.plan_document_title),
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.textTertiary,
             )
@@ -318,7 +318,7 @@ private fun PlanDocumentBody(markdown: String, id: String) {
                     stringResource(
                         if (expanded) R.string.plan_document_show_less else R.string.plan_document_show_more,
                     ),
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = colors.textSecondary,
                 )
@@ -636,11 +636,11 @@ private fun PlainToolGroupCard(
                 modifier = Modifier.weight(1f),
             )
             if (awaited != null) {
-                Text(stringResource(R.string.activity_needs_you), color = ToolWarning, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(stringResource(R.string.activity_needs_you), color = ToolWarning, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             } else if (streaming) {
                 LivePulse(dotSize = 7.dp)
             } else if (errorCount > 0) {
-                Text(stringResource(R.string.toolcall_failed_count, errorCount), color = colors.danger, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.toolcall_failed_count, errorCount), color = colors.danger, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
             Icon(
                 if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,

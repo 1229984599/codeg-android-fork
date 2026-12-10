@@ -140,15 +140,15 @@ fun GoalFrame(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            goal.tokensUsed?.let { Text("${Goals.tokens(it)} $tokensWord", fontSize = 11.sp, color = colors.textTertiary, maxLines = 1) }
-            goal.timeUsedSeconds?.let { Text(Goals.duration(it), fontSize = 11.sp, color = colors.textTertiary, maxLines = 1) }
+            goal.tokensUsed?.let { Text("${Goals.tokens(it)} $tokensWord", fontSize = 12.sp, color = colors.textTertiary, maxLines = 1) }
+            goal.timeUsedSeconds?.let { Text(Goals.duration(it), fontSize = 12.sp, color = colors.textTertiary, maxLines = 1) }
             // Working, failed, or where the goal stands.
             when {
                 running -> CircularProgressIndicator(strokeWidth = 1.5.dp, color = colors.accent, modifier = Modifier.size(12.dp))
-                failed && errorText != null -> Text(stringResource(R.string.goal_failed), fontSize = 11.sp, color = colors.danger, maxLines = 1)
+                failed && errorText != null -> Text(stringResource(R.string.goal_failed), fontSize = 12.sp, color = colors.danger, maxLines = 1)
                 statusLabel != null -> Text(
                     statusLabel,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = if (goal.failed) colors.danger else colors.textTertiary,
                     maxLines = 1,
                 )
@@ -163,7 +163,7 @@ fun GoalFrame(
             Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 goal.objective?.let {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(stringResource(R.string.goal_objective), fontSize = 11.sp, color = colors.textTertiary)
+                        Text(stringResource(R.string.goal_objective), fontSize = 12.sp, color = colors.textTertiary)
                         Text(it, fontSize = 13.sp, color = colors.textPrimary)
                     }
                 }

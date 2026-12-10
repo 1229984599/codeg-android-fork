@@ -122,7 +122,7 @@ fun MessageNavSheet(
                         ) {
                             Text(
                                 if (numbered) "${entry.ordinal}" else "•",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (current) colors.onAccent else colors.textSecondary,
                             )
@@ -137,7 +137,7 @@ fun MessageNavSheet(
                         )
                         Text(
                             if (last && running) stringResource(R.string.message_nav_running) else RelativeTime.compact(entry.sentAt),
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = if (last && running) colors.accent else colors.textTertiary,
                         )
                     }

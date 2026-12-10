@@ -65,7 +65,7 @@ fun ApprovalChip(approval: ToolApproval, modifier: Modifier = Modifier) {
         )
         Text(
             if (who != null) "$label · $who" else label,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             color = colors.textSecondary,
             maxLines = 1,
         )

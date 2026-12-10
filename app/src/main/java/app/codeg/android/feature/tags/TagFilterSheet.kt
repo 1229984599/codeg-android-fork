@@ -1,6 +1,7 @@
 package app.codeg.android.feature.tags
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Settings
@@ -60,6 +63,12 @@ fun TagFilterSheet(
     onChange: (TagFilter) -> Unit,
     onManageTags: (() -> Unit)?,
     onDismiss: () -> Unit,
+    /** The status filter and its change — the same sheet narrows the list by either. */
+    statusFilter: SessionStatusFilter? = null,
+    onStatusChange: (SessionStatusFilter?) -> Unit = {},
+    /** How many rows are unread, and the "mark all as read" that clears them. */
+    unreadCount: Int = 0,
+    onMarkAllRead: (() -> Unit)? = null,
 ) {
     val colors = CodegTheme.colors
     var query by remember { mutableStateOf("") }
@@ -73,13 +82,36 @@ fun TagFilterSheet(
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
             Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.tags_filter_title), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                if (filter.isActive) {
-                    TextButton(onClick = { onChange(TagFilter.NONE) }) { Text(stringResource(R.string.tags_filter_clear), color = colors.accent) }
+                if (filter.isActive || statusFilter != null) {
+                    TextButton(onClick = { onChange(TagFilter.NONE); onStatusChange(null) }) { Text(stringResource(R.string.tags_filter_clear), color = colors.accent) }
                 }
                 if (onManageTags != null) {
                     IconButton(onClick = { onDismiss(); onManageTags() }) {
                         Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.tags_manage), tint = colors.textSecondary)
                     }
+                }
+            }
+            // Status: one at a time, and the picked one again clears it.
+            Text(
+                stringResource(R.string.sessions_filter_status),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = colors.textTertiary,
+                modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 2.dp),
+            )
+            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (status in SessionStatusFilter.entries) {
+                    FilterChip(
+                        selected = statusFilter == status,
+                        onClick = { onStatusChange(if (statusFilter == status) null else status) },
+                        label = { Text(stringResource(status.label)) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.accent.copy(alpha = 0.18f)),
+                    )
+                }
+            }
+            if (onMarkAllRead != null && unreadCount > 0) {
+                TextButton(onClick = onMarkAllRead, modifier = Modifier.padding(horizontal = 12.dp)) {
+                    Text(stringResource(R.string.sessions_mark_all_read), color = colors.accent)
                 }
             }
             if (tags.isEmpty()) {
@@ -163,11 +195,37 @@ fun TagFilterSheet(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TagFilterBar(filter: TagFilter, tags: List<ConversationTag>, onChange: (TagFilter) -> Unit, modifier: Modifier = Modifier) {
+fun TagFilterBar(
+    filter: TagFilter,
+    tags: List<ConversationTag>,
+    onChange: (TagFilter) -> Unit,
+    modifier: Modifier = Modifier,
+    statusFilter: SessionStatusFilter? = null,
+    onStatusChange: (SessionStatusFilter?) -> Unit = {},
+) {
     val colors = CodegTheme.colors
     val byId = remember(tags) { tags.associateBy { it.id } }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            statusFilter?.let { status ->
+                val name = stringResource(status.label)
+                Row(
+                    Modifier.clickable(onClickLabel = stringResource(R.string.tags_filter_remove, name)) { onStatusChange(null) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        name,
+                        fontSize = 12.sp,
+                        color = colors.accent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(colors.accent.copy(alpha = 0.14f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                    Icon(Icons.Rounded.Close, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(14.dp))
+                }
+            }
             if (filter.tagIds.size > 1) {
                 Text(
                     stringResource(if (filter.mode == TagFilterMode.ALL) R.string.tags_filter_mode_all else R.string.tags_filter_mode_any),
@@ -186,6 +244,6 @@ fun TagFilterBar(filter: TagFilter, tags: List<ConversationTag>, onChange: (TagF
                 }
             }
         }
-        TextButton(onClick = { onChange(TagFilter.NONE) }) { Text(stringResource(R.string.tags_filter_clear), fontSize = 12.sp, color = colors.accent) }
+        TextButton(onClick = { onChange(TagFilter.NONE); onStatusChange(null) }) { Text(stringResource(R.string.tags_filter_clear), fontSize = 12.sp, color = colors.accent) }
     }
 }

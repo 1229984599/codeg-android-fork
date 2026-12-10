@@ -107,10 +107,18 @@ object CodegTheme {
         @Composable @ReadOnlyComposable get() = LocalCodegDimens.current
 }
 
+/**
+ * The Material scheme the stock components inherit.
+ *
+ * `primary` is [CodegColors.accentFill], not the tint: Material pairs `primary` with `onPrimary`
+ * on FILLED controls (a `Button`'s default colours, a progress indicator's track), and the tint
+ * is a colour meant to be read on the canvas, not written on. The tint is still what the app's
+ * own components use for labels and outlines.
+ */
 private fun CodegColors.toMaterialScheme() =
     if (isDark) {
         darkColorScheme(
-            primary = accent,
+            primary = accentFill,
             onPrimary = onAccent,
             primaryContainer = accentDim,
             onPrimaryContainer = textPrimary,
@@ -127,7 +135,7 @@ private fun CodegColors.toMaterialScheme() =
         )
     } else {
         lightColorScheme(
-            primary = accent,
+            primary = accentFill,
             onPrimary = onAccent,
             primaryContainer = accentDim,
             onPrimaryContainer = textPrimary,

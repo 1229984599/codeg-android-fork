@@ -59,6 +59,7 @@ import app.codeg.android.core.designsystem.component.EmptyState
 import app.codeg.android.core.designsystem.component.InlineError
 import app.codeg.android.core.designsystem.component.LoadingView
 import app.codeg.android.core.designsystem.markdown.MarkdownContent
+import app.codeg.android.core.designsystem.component.codegSwitchColors
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.model.AgentType
 import app.codeg.android.core.model.ExpertInstallStatus
@@ -287,7 +288,7 @@ private fun AgentLinkRow(
                 checked = isLinked,
                 onCheckedChange = onToggle,
                 enabled = !toggling && !noSkillDir && !(nameTaken && !isLinked) && !(blocked && !isLinked),
-                colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+                colors = codegSwitchColors(),
             )
         }
         opError?.let { err ->

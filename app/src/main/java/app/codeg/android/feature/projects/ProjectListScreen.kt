@@ -91,7 +91,7 @@ fun ProjectListScreen(
             Box {
                 FloatingActionButton(
                     onClick = { menuOpen = true },
-                    containerColor = colors.accent,
+                    containerColor = colors.accentFill,
                     contentColor = colors.onAccent,
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.projects_add))

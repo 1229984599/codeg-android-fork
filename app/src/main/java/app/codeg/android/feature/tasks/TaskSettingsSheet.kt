@@ -116,7 +116,7 @@ fun TaskSettingsSheet(state: TaskSettingsState, editor: TaskSettingsEditor, fold
                 Button(
                     onClick = editor::save,
                     enabled = enabled && !state.conflict,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentFill, contentColor = colors.onAccent),
                 ) {
                     if (state.saving) CircularProgressIndicator(Modifier.padding(2.dp), strokeWidth = 2.dp, color = colors.onAccent)
                     else Text(stringResource(R.string.board_editor_save))

@@ -235,7 +235,7 @@ private fun TriggerStep(state: ForgeCreateState, t: ForgeTrigger, creator: Forge
         Button(
             onClick = { creator.create(force = t.duplicate != null) },
             enabled = !t.creating && remote != null,
-            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.accentFill, contentColor = colors.onAccent),
         ) {
             if (t.creating) CircularProgressIndicator(Modifier.padding(2.dp), strokeWidth = 2.dp, color = colors.onAccent)
             else Text(stringResource(if (t.duplicate != null) R.string.board_forge_create_anyway else R.string.board_forge_create))

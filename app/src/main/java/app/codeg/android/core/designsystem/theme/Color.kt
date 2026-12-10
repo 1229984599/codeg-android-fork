@@ -45,7 +45,18 @@ data class CodegColors(
     val textSecondary: Color,
     val textTertiary: Color,
     val danger: Color,
+    /**
+     * The accent as a TINT: a label, a border, a soft wash, a progress spinner. Bright on the
+     * dark canvas by design — it is read, not written on.
+     */
     val accent: Color,
+    /**
+     * The accent as a FILL: a primary button, a FAB, the send key. The same hue at a lightness
+     * white can be written on ([onAccent] clears AA against it), because a pastel that reads
+     * beautifully as a label is 2:1 under a glyph.
+     */
+    val accentFill: Color,
+    /** The glyph on [accentFill] — white, for every palette in both modes. */
     val onAccent: Color,
     val accentDim: Color,
     /** A settled, successful state: a tool that finished, a copy that landed, a green line. */
@@ -70,6 +81,10 @@ data class CodegColors(
  */
 fun codegColors(isDark: Boolean, accent: AccentPalette): CodegColors {
     val accentColor = accent.resolve(isDark)
+    // One derivation for both modes: the pastel dark-mode accents and the deepest light-mode
+    // ones land on the same rule — the fill is whatever lightness of this hue white reads on,
+    // and a palette that already clears it (light-mode indigo, purple, teal) is left alone.
+    val accentFillColor = with(ColorTone) { accentColor.towardContrast(Color.White, ACCENT_FILL_CONTRAST, darken = true) }
     return if (isDark) {
         CodegColors(
             isDark = true,
@@ -84,7 +99,8 @@ fun codegColors(isDark: Boolean, accent: AccentPalette): CodegColors {
             textTertiary = CodegTextTertiaryDark,
             danger = Color(0xFFF57575),
             accent = accentColor,
-            onAccent = onAccentColor(accentColor),
+            accentFill = accentFillColor,
+            onAccent = Color.White,
             accentDim = accentColor.copy(alpha = 0.16f),
             success = CodegSuccessDark,
             warning = CodegWarningDark,
@@ -105,7 +121,8 @@ fun codegColors(isDark: Boolean, accent: AccentPalette): CodegColors {
             textTertiary = CodegTextTertiaryLight,
             danger = CodegDangerLight,
             accent = accentColor,
-            onAccent = onAccentColor(accentColor),
+            accentFill = accentFillColor,
+            onAccent = Color.White,
             accentDim = accentColor.copy(alpha = 0.16f),
             success = CodegSuccessLight,
             warning = CodegWarningLight,
@@ -148,21 +165,10 @@ val CodegDiffAddedLight = Color(0xFF146A2E)
 val CodegDiffDeletedLight = Color(0xFFC11F2B)
 
 /**
- * Black or white text/icon on a filled accent, chosen by luminance.
- *
- * The threshold is the luminance at which the two are equally readable, given the ink is
- * [CodegOnAccentDark] rather than pure black: 1.05 / (L + 0.05) = (L + 0.05) / 0.055, i.e.
- * L ≈ 0.19. It used to be 0.6, which handed white to every palette in [AccentPalette] — the
- * default orange takes it at 2.1:1, making the send button's arrow the least legible thing on
- * the screen. At the crossover either choice clears 4.3:1, so no palette is left short.
+ * How far a FILL has to sit from its glyph. AA for text is 4.5:1; the fifth is headroom, because
+ * a button's label is often semibold at 14sp and the platform may dim an inset control.
  */
-private fun onAccentColor(accent: Color): Color =
-    if (accent.luminance() > ON_ACCENT_DARK_TEXT_ABOVE) CodegOnAccentDark else Color.White
-
-private const val ON_ACCENT_DARK_TEXT_ABOVE = 0.19f
-
-/** Near-black rather than pure black, so it reads as the app's ink and not as a hole. */
-val CodegOnAccentDark = Color(0xFF0F0F0F)
+internal const val ACCENT_FILL_CONTRAST = 4.6
 
 /** The cool indigo glow used in the app background (iOS `CodegBackground`). */
 val CodegGlowCool = Color(0xFF4D6BF2)

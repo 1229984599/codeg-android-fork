@@ -30,6 +30,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.codeg.android.R
 import app.codeg.android.core.designsystem.component.CodegTextField
+import app.codeg.android.core.designsystem.component.codegSwitchColors
 import app.codeg.android.core.designsystem.theme.CodegTheme
 
 @Composable
@@ -43,7 +44,7 @@ fun SystemContent(viewModel: SystemViewModel = hiltViewModel()) {
             Text(stringResource(R.string.system_http_proxy), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.system_enable_proxy), fontSize = 15.sp, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                Switch(checked = ui.proxyEnabled, onCheckedChange = viewModel::setProxyEnabled, colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent))
+                Switch(checked = ui.proxyEnabled, onCheckedChange = viewModel::setProxyEnabled, colors = codegSwitchColors())
             }
             if (ui.proxyEnabled) {
                 CodegTextField(ui.proxyUrl, viewModel::onProxyUrl, label = stringResource(R.string.system_proxy_url), placeholder = "http://host:port", mono = true)
@@ -77,7 +78,7 @@ private fun PillButton(label: String, loading: Boolean, onClick: () -> Unit) {
         onClick = onClick,
         enabled = !loading,
         shape = RoundedCornerShape(10.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+        colors = ButtonDefaults.buttonColors(containerColor = colors.accentFill, contentColor = colors.onAccent),
     ) {
         if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.onAccent)
         else Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)

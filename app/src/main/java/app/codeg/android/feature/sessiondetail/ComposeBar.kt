@@ -152,7 +152,7 @@ fun ComposeBar(
     // would be the note's own text, sent a second time once the turn ends.
     val canQueue = onQueue != null && (text.isNotBlank() || canSendOverride) && !sendingNote
     val sendContainer by animateColorAsState(
-        targetValue = if (isInFlight) colors.danger else colors.accent,
+        targetValue = if (isInFlight) colors.danger else colors.accentFill,
         animationSpec = tween(220),
         label = "send-container",
     )
@@ -327,9 +327,9 @@ fun ComposeBar(
                     // child would leave the control unnamed exactly while it is busy.
                     modifier = Modifier.semantics { contentDescription = noteLabel },
                     colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = colors.accent,
+                        containerColor = colors.accentFill,
                         contentColor = colors.onAccent,
-                        disabledContainerColor = colors.accent.copy(alpha = 0.4f),
+                        disabledContainerColor = colors.accentFill.copy(alpha = 0.4f),
                         disabledContentColor = colors.onAccent.copy(alpha = 0.7f),
                     ),
                 ) {
@@ -378,7 +378,7 @@ fun ComposeBar(
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = sendContainer,
                     contentColor = colors.onAccent,
-                    disabledContainerColor = colors.accent.copy(alpha = 0.4f),
+                    disabledContainerColor = colors.accentFill.copy(alpha = 0.4f),
                     disabledContentColor = colors.onAccent.copy(alpha = 0.7f),
                 ),
             ) {

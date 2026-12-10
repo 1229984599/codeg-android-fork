@@ -97,7 +97,7 @@ private fun Pill(label: String, loading: Boolean, onClick: () -> Unit, filled: B
             onClick = onClick,
             enabled = !loading,
             shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.accentFill, contentColor = colors.onAccent),
         ) {
             if (loading) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp, color = colors.onAccent)
             else Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)

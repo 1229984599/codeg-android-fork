@@ -74,6 +74,7 @@ import app.codeg.android.core.update.UpdateChecker
 import app.codeg.android.core.designsystem.component.CodegSegmented
 import app.codeg.android.core.designsystem.component.SettingsIconBadge
 import app.codeg.android.core.designsystem.theme.AccentPalette
+import app.codeg.android.core.designsystem.component.codegSwitchColors
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.data.ServerVersion
 import app.codeg.android.core.data.VersionStatus
@@ -237,7 +238,7 @@ private fun AppearanceSettings(viewModel: SettingsViewModel) {
                     Switch(
                         checked = settings.chatHtmlRendering,
                         onCheckedChange = { viewModel.setChatHtmlRendering(it) },
-                        colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+                        colors = codegSwitchColors(),
                     )
                 },
                 colors = ListItemDefaults.colors(
@@ -274,7 +275,7 @@ private fun AppearanceSettings(viewModel: SettingsViewModel) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.bgElevated.copy(alpha = 0.6f)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.settings_preview), fontSize = 13.sp, color = colors.textTertiary)
             Text(stringResource(R.string.settings_accent_preview_caption), fontSize = 14.sp, color = colors.textPrimary)
-            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(colors.accent).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(colors.accentFill).padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Text(stringResource(R.string.settings_accent_button), color = colors.onAccent, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -391,7 +392,7 @@ private fun ToggleCard(
                 Switch(
                     checked = checked,
                     onCheckedChange = onToggle,
-                    colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+                    colors = codegSwitchColors(),
                 )
             },
             colors = ListItemDefaults.colors(

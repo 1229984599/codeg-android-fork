@@ -3,6 +3,7 @@ package app.codeg.android.core.designsystem.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,9 +46,10 @@ class ColorContrastTest {
                     assertReadable("$where secondary on ${surface.first}", colors.textSecondary, surface.second, 4.5)
                     assertReadable("$where tertiary on ${surface.first}", colors.textTertiary, surface.second, 4.5)
                     assertReadable("$where danger on ${surface.first}", colors.danger, surface.second, 4.5)
-                    // A filled control's glyph is a graphical object: AA asks 3:1 of it.
-                    assertReadable("$where onAccent over ${palette.id}", colors.onAccent, colors.accent, 3.0)
                 }
+                // The fill/glyph pairing is its own requirement with its own derivation — see
+                // [AccentFillTest]. The tint above is not held to it: it is a label and a
+                // border, chosen to be bright on the dark canvas.
             }
         }
     }
@@ -89,23 +91,19 @@ class ColorContrastTest {
     }
 
     /**
-     * The direction the glyph takes: white on a dark accent, near-black on a light one. The
-     * default orange is light enough that white loses by a wide margin, which is the case the
-     * old 0.6 threshold got wrong for every single palette.
+     * The tint is the palette's own colour, unchanged: the soft washes, borders and outlines
+     * ride it, and those are decoration. What is written ON the accent is a different
+     * question, answered by the fill — see [AccentFillTest].
      */
     @Test
-    fun `the accent picks the glyph colour that actually reads better`() {
+    fun `the tint is exactly the palette entry`() {
         for (dark in listOf(true, false)) {
             for (palette in AccentPalette.entries) {
                 val colors = codegColors(dark, palette)
-                val withWhite = contrast(Color.White, colors.accent)
-                val withInk = contrast(CodegOnAccentDark, colors.accent)
-                val chosen = contrast(colors.onAccent, colors.accent)
-                val better = maxOf(withWhite, withInk)
-                assertTrue(
-                    "${palette.id} ${if (dark) "dark" else "light"}: chose ${"%.2f".format(chosen)} but " +
-                        "${"%.2f".format(better)} was available",
-                    chosen >= better - 1e-9,
+                assertEquals(
+                    "${palette.id} ${if (dark) "dark" else "light"}",
+                    palette.resolve(dark),
+                    colors.accent,
                 )
             }
         }

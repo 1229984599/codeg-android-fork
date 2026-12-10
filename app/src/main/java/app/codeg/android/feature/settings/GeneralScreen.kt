@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.codeg.android.R
+import app.codeg.android.core.designsystem.component.codegSwitchColors
 import app.codeg.android.core.designsystem.theme.CodegTheme
 
 @Composable
@@ -89,7 +90,7 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChang
             Switch(
                 checked = checked,
                 onCheckedChange = onChange,
-                colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+                colors = codegSwitchColors(),
             )
         },
         colors = ListItemDefaults.colors(

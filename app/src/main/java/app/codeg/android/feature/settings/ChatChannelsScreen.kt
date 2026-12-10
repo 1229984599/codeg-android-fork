@@ -89,6 +89,7 @@ import app.codeg.android.core.designsystem.component.EmptyState
 import app.codeg.android.core.designsystem.component.InlineError
 import app.codeg.android.core.designsystem.component.LoadingView
 import app.codeg.android.core.designsystem.component.SecretField
+import app.codeg.android.core.designsystem.component.codegSwitchColors
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.model.ChannelConfig
 import app.codeg.android.core.model.ChannelConnectionStatus
@@ -217,7 +218,7 @@ fun ChatChannelsContent(viewModel: ChatChannelsViewModel = hiltViewModel()) {
         FloatingActionButton(
             onClick = { editor = ChannelEditorTarget.Add },
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-            containerColor = colors.accent,
+            containerColor = colors.accentFill,
             contentColor = colors.onAccent,
         ) { Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.cc_add_channel)) }
 
@@ -302,7 +303,7 @@ private fun ChannelRow(
             checked = channel.enabled,
             onCheckedChange = onToggle,
             enabled = !toggling,
-            colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+            colors = codegSwitchColors(),
         )
     }
 }
@@ -366,7 +367,7 @@ private fun ChatChannelDetailDialog(
                 DetailSection(stringResource(R.string.cc_section_status)) {
                     SettingRow {
                         Text(stringResource(R.string.cc_enabled), fontSize = 15.sp, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                        Switch(checked = channel.enabled, onCheckedChange = { viewModel.setEnabled(channel, it) }, colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent))
+                        Switch(checked = channel.enabled, onCheckedChange = { viewModel.setEnabled(channel, it) }, colors = codegSwitchColors())
                     }
                     if (channel.dailyReportEnabled && channel.dailyReportTime != null) {
                         Divider()
@@ -709,7 +710,7 @@ private fun ChatChannelEditorDialog(existing: ChatChannelInfo?, viewModel: ChatC
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.cc_edit_raw_json), fontSize = 14.sp, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                    Switch(checked = rawMode, onCheckedChange = { on -> if (on && rawText.trim().isEmpty()) rawText = currentConfig().toJson(type); rawMode = on }, colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent))
+                    Switch(checked = rawMode, onCheckedChange = { on -> if (on && rawText.trim().isEmpty()) rawText = currentConfig().toJson(type); rawMode = on }, colors = codegSwitchColors())
                 }
                 // Auth.
                 if (type.secretLabel != null) {
@@ -726,7 +727,7 @@ private fun ChatChannelEditorDialog(existing: ChatChannelInfo?, viewModel: ChatC
                 Text(stringResource(R.string.cc_daily_report_title), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.cc_enabled), fontSize = 14.sp, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                    Switch(checked = dailyEnabled, onCheckedChange = { dailyEnabled = it }, colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent))
+                    Switch(checked = dailyEnabled, onCheckedChange = { dailyEnabled = it }, colors = codegSwitchColors())
                 }
                 if (dailyEnabled) CodegTextField(dailyTime, { dailyTime = it }, label = stringResource(R.string.cc_time_hhmm), placeholder = "18:00", mono = true, keyboardType = KeyboardType.Number)
                 error?.let { Text(it, fontSize = 13.sp, color = colors.danger) }

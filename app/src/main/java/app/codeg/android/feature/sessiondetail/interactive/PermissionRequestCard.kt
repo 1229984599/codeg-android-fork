@@ -350,9 +350,9 @@ private fun OptionButton(option: PermissionOption, emphasized: Boolean, submitti
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = colors.accent,
+                containerColor = colors.accentFill,
                 contentColor = colors.onAccent,
-                disabledContainerColor = colors.accent.copy(alpha = 0.4f),
+                disabledContainerColor = colors.accentFill.copy(alpha = 0.4f),
                 disabledContentColor = colors.onAccent.copy(alpha = 0.8f),
             ),
         ) {

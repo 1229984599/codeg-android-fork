@@ -67,7 +67,7 @@ fun QuickMessagesContent(viewModel: QuickMessagesViewModel = hiltViewModel()) {
             FloatingActionButton(
                 onClick = { editor = EditorTarget(null) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                containerColor = colors.accent,
+                containerColor = colors.accentFill,
                 contentColor = colors.onAccent,
             ) { Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.quickmsg_new_cd)) }
         }

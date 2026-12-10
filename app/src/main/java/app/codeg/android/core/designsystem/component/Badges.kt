@@ -161,7 +161,7 @@ fun SectionBadgeIcon(
 fun SettingsIconBadge(
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    tint: Color = CodegTheme.colors.accent,
+    tint: Color = CodegTheme.colors.accentFill,
     size: Dp = 28.dp,
 ) {
     val onTint = CodegTheme.colors.onAccent

@@ -42,6 +42,7 @@ import app.codeg.android.core.designsystem.component.CodegSegmented
 import app.codeg.android.core.designsystem.component.CodegTextField
 import app.codeg.android.core.designsystem.component.PrimaryButton
 import app.codeg.android.core.designsystem.component.SecretField
+import app.codeg.android.core.designsystem.component.codegSwitchColors
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.model.AcpAgentInfo
 import app.codeg.android.core.model.PI_CUSTOM_PROVIDER_SENTINEL
@@ -405,7 +406,7 @@ fun AgentConfigPiView(agent: AcpAgentInfo, viewModel: AgentsViewModel) {
                     checked = trustWorkspace,
                     onCheckedChange = { toggleTrust(it) },
                     enabled = !savingTrust,
-                    colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+                    colors = codegSwitchColors(),
                 )
             }
             Caption(stringResource(R.string.agents_pi_trust_caption))

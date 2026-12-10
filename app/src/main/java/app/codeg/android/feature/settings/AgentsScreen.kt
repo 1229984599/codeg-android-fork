@@ -35,6 +35,7 @@ import app.codeg.android.R
 import app.codeg.android.core.designsystem.component.AgentAvatar
 import app.codeg.android.core.designsystem.component.EmptyState
 import app.codeg.android.core.designsystem.component.LoadingView
+import app.codeg.android.core.designsystem.component.codegSwitchColors
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.model.AcpAgentInfo
 import app.codeg.android.core.model.AgentType
@@ -78,7 +79,7 @@ private fun AgentRow(agent: AcpAgentInfo, onToggle: (Boolean) -> Unit, onOpen: (
             checked = agent.enabled,
             onCheckedChange = onToggle,
             enabled = agent.available,
-            colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+            colors = codegSwitchColors(),
         )
         Icon(
             Icons.AutoMirrored.Rounded.KeyboardArrowRight,

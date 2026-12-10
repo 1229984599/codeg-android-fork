@@ -73,6 +73,7 @@ import app.codeg.android.core.designsystem.component.LoadingView
 import app.codeg.android.core.designsystem.component.PrimaryButton
 import app.codeg.android.core.designsystem.component.SecretField
 import app.codeg.android.core.designsystem.theme.CodegColors
+import app.codeg.android.core.designsystem.component.codegSwitchColors
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.model.AdapterInfo
 import app.codeg.android.core.model.AgentConfig
@@ -251,7 +252,7 @@ private fun AgentHeader(state: AgentDetailState, onToggle: (Boolean) -> Unit) {
                 checked = agent.enabled,
                 onCheckedChange = onToggle,
                 enabled = agent.available,
-                colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+                colors = codegSwitchColors(),
             )
         }
         if (agent.description.isNotEmpty()) {
@@ -1229,7 +1230,7 @@ internal fun ToggleRow(title: String, checked: Boolean, enabled: Boolean = true,
             checked = checked,
             onCheckedChange = onChange,
             enabled = enabled,
-            colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+            colors = codegSwitchColors(),
         )
     }
 }

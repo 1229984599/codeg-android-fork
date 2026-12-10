@@ -99,7 +99,7 @@ fun EditMessageSheet(
                 }
                 Button(
                     enabled = text.isNotBlank() && !sending,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentFill),
                     onClick = { onSubmit(text) },
                 ) {
                     if (sending) {

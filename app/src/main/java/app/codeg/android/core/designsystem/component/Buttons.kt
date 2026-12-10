@@ -43,7 +43,7 @@ fun PrimaryButton(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(CodegTheme.dimens.radiusMd),
         colors = ButtonDefaults.buttonColors(
-            containerColor = colors.accent,
+            containerColor = colors.accentFill,
             contentColor = colors.onAccent,
             disabledContainerColor = colors.accent.copy(alpha = 0.40f),
             disabledContentColor = colors.onAccent.copy(alpha = 0.70f),

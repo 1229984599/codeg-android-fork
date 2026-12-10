@@ -197,7 +197,7 @@ private fun ActivitySegments(showBoard: Boolean, attention: Int, onSelect: (Bool
                             color = colors.onAccent,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clip(RoundedCornerShape(50)).background(colors.accent).padding(horizontal = 6.dp, vertical = 1.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(colors.accentFill).padding(horizontal = 6.dp, vertical = 1.dp),
                         )
                     }
                 }

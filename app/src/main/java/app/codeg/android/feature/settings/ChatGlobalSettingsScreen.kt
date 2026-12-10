@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.codeg.android.R
 import app.codeg.android.core.designsystem.component.CodegFilterChip
 import app.codeg.android.core.designsystem.component.CodegTextField
+import app.codeg.android.core.designsystem.component.codegSwitchColors
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.model.ChatEventCatalog
 import app.codeg.android.core.model.ChatLanguageCatalog
@@ -120,7 +121,7 @@ fun ChatGlobalSettingsDialog(onDismiss: () -> Unit, viewModel: ChatGlobalSetting
                                         Text(item.label, fontSize = 14.sp, color = colors.textPrimary)
                                         item.note?.let { Text(it, fontSize = 11.sp, color = colors.textTertiary) }
                                     }
-                                    Switch(checked = ui.enabledEvents.contains(item.id), onCheckedChange = { viewModel.toggleEvent(item.id, it) }, colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent))
+                                    Switch(checked = ui.enabledEvents.contains(item.id), onCheckedChange = { viewModel.toggleEvent(item.id, it) }, colors = codegSwitchColors())
                                 }
                             }
                         }
@@ -132,7 +133,7 @@ fun ChatGlobalSettingsDialog(onDismiss: () -> Unit, viewModel: ChatGlobalSetting
                             ui.webhooks.forEachIndexed { index, hook ->
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.bgElevated.copy(alpha = 0.5f)).padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(hook.url, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = colors.textPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Switch(checked = hook.enabled, onCheckedChange = { viewModel.setWebhookEnabled(index, it) }, colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent))
+                                    Switch(checked = hook.enabled, onCheckedChange = { viewModel.setWebhookEnabled(index, it) }, colors = codegSwitchColors())
                                     IconButton(onClick = { viewModel.removeWebhook(index) }) {
                                         Icon(Icons.Rounded.Delete, stringResource(R.string.common_remove), tint = colors.danger, modifier = Modifier.size(18.dp))
                                     }

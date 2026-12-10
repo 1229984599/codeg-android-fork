@@ -157,9 +157,9 @@ fun PlanApprovalCard(
                 onClick = { submit(PlanApprovalDecision.APPROVE, null) },
                 enabled = !submitting,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
+                    containerColor = colors.accentFill,
                     contentColor = colors.onAccent,
-                    disabledContainerColor = colors.accent.copy(alpha = 0.4f),
+                    disabledContainerColor = colors.accentFill.copy(alpha = 0.4f),
                     disabledContentColor = colors.onAccent.copy(alpha = 0.8f),
                 ),
                 modifier = Modifier.weight(1f),

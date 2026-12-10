@@ -151,7 +151,7 @@ fun TaskEditorSheet(state: TaskEditorState, writes: TaskWrites, folders: List<Fo
                     onClick = writes::saveEditor,
                     enabled = !state.saving && !state.conflict && state.preparingImages == 0 && !draft.imagesToReview && draft.pendingImages.isEmpty() &&
                         writes.writable() == app.codeg.android.core.data.CapabilityState.SUPPORTED,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentFill, contentColor = colors.onAccent),
                 ) {
                     if (state.saving) CircularProgressIndicator(Modifier.padding(2.dp).heightIn(max = 16.dp), strokeWidth = 2.dp, color = colors.onAccent)
                     else Text(stringResource(R.string.board_editor_save))

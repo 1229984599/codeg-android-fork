@@ -138,7 +138,7 @@ fun AskComposerSheet(
                 }
                 Button(
                     enabled = available && field.text.isNotBlank() && !sending,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentFill),
                     onClick = { onSubmit(field.text, agents.firstOrNull { it.type.wire == agent }?.type ?: defaultAgent) },
                 ) {
                     if (sending) {

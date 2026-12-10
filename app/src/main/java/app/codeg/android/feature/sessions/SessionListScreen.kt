@@ -204,7 +204,7 @@ fun SessionListScreen(
                         BadgedBox(
                             badge = {
                                 if (filter.isActive || statusFilter != null) {
-                                    Badge(containerColor = colors.accent) { if (filter.isActive) Text("${filter.tagIds.size}") }
+                                    Badge(containerColor = colors.accentFill) { if (filter.isActive) Text("${filter.tagIds.size}") }
                                 }
                             },
                         ) {
@@ -237,7 +237,7 @@ fun SessionListScreen(
                 expanded = LocalBarsVisible.current,
                 icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                 text = { Text(stringResource(R.string.session_new_task)) },
-                containerColor = colors.accent,
+                containerColor = colors.accentFill,
                 contentColor = colors.onAccent,
             )
         },

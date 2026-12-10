@@ -48,7 +48,7 @@ fun EmptyState(
             Button(
                 onClick = onAction,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = CodegTheme.colors.accent,
+                    containerColor = CodegTheme.colors.accentFill,
                     contentColor = CodegTheme.colors.onAccent,
                 ),
             ) { Text(actionLabel) }

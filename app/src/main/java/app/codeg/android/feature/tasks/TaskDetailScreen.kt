@@ -268,7 +268,7 @@ private fun ActionBar(task: WorkTask, ui: TaskDetailUi, pending: Boolean, onActi
             Button(
                 onClick = { onAction(a) },
                 enabled = enabled(a),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.accentFill, contentColor = colors.onAccent),
             ) {
                 Icon(actionIcon(a), null, Modifier.size(16.dp))
                 Text(stringResource(actionLabelRes(a, task, ui.folderRemote?.provider)), Modifier.padding(start = 6.dp))

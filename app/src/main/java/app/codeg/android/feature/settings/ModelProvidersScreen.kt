@@ -160,7 +160,7 @@ fun ModelProvidersContent(viewModel: ModelProvidersViewModel = hiltViewModel()) 
             FloatingActionButton(
                 onClick = { viewModel.openEditor(generation, null) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                containerColor = colors.accent,
+                containerColor = colors.accentFill,
                 contentColor = colors.onAccent,
             ) { Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.providers_new_cd)) }
         }

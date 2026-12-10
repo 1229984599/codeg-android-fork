@@ -80,7 +80,7 @@ fun ServerListScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAdd,
-                containerColor = colors.accent,
+                containerColor = colors.accentFill,
                 contentColor = colors.onAccent,
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.server_add))

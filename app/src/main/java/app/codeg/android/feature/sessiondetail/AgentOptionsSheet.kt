@@ -77,6 +77,7 @@ import app.codeg.android.R
 import app.codeg.android.core.designsystem.component.AgentAvatar
 import app.codeg.android.core.designsystem.component.AgentVisuals
 import app.codeg.android.core.designsystem.component.CodegTextField
+import app.codeg.android.core.designsystem.component.codegSwitchColors
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.model.AgentChoice
 import app.codeg.android.core.model.AgentType
@@ -1032,7 +1033,7 @@ private fun ToggleSection(setting: SessionSetting, toggle: SettingControl.Toggle
                 // its own semantics node and read out twice.
                 onCheckedChange = null,
                 enabled = enabled,
-                colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+                colors = codegSwitchColors(),
             )
         }
     }

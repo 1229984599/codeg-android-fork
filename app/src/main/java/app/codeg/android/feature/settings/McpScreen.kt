@@ -73,6 +73,7 @@ import app.codeg.android.core.designsystem.component.AgentIcon
 import app.codeg.android.core.designsystem.component.CodegTextField
 import app.codeg.android.core.designsystem.component.EmptyState
 import app.codeg.android.core.designsystem.component.LoadingView
+import app.codeg.android.core.designsystem.component.codegSwitchColors
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.model.AgentType
 import app.codeg.android.core.model.McpAgentResult
@@ -218,7 +219,7 @@ private fun McpList(ui: McpPageState, viewModel: McpViewModel) {
         }
         if (model != null) {
             Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
-                FloatingActionButton(onClick = { addMenu = true }, containerColor = colors.accent, contentColor = colors.onAccent) {
+                FloatingActionButton(onClick = { addMenu = true }, containerColor = colors.accentFill, contentColor = colors.onAccent) {
                     Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.mcp_add_cd))
                 }
                 DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
@@ -437,7 +438,7 @@ private fun AgentServerRow(
             if (write?.saving == true) CircularProgressIndicator(color = colors.accent, modifier = Modifier.size(18.dp))
             else Switch(
                 checked = switch.checked, onCheckedChange = { onFlip() }, enabled = switch.action != null,
-                colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+                colors = codegSwitchColors(),
             )
         }
         if (write != null && !write.saving) {

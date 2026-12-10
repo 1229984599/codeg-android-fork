@@ -208,7 +208,7 @@ private fun SyncButton(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.onAccent,
-                modifier = Modifier.padding(start = 5.dp).clip(RoundedCornerShape(50)).background(colors.accent).padding(horizontal = 5.dp, vertical = 1.dp),
+                modifier = Modifier.padding(start = 5.dp).clip(RoundedCornerShape(50)).background(colors.accentFill).padding(horizontal = 5.dp, vertical = 1.dp),
             )
         }
     }

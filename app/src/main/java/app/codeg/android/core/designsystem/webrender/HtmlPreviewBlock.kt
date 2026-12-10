@@ -83,7 +83,9 @@ fun HtmlPreviewBlock(source: String, modifier: Modifier = Modifier) {
     val theme = ChatHtmlTheme(
         dark = colors.isDark,
         accentId = Integer.toHexString(colors.accent.toArgb()),
-        primary = Rgb.ofArgb(colors.accent.toArgb()),
+        // The FILL, not the tint: the document writes `onPrimary` on `primary`, so a pastel
+        // primary would put white text on a bright orange inside the page.
+        primary = Rgb.ofArgb(colors.accentFill.toArgb()),
         onPrimary = Rgb.ofArgb(colors.onAccent.toArgb()),
     )
     val remembered = remember(source) { HtmlPreviewViewMemory.shared.choice(source) }

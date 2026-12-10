@@ -119,7 +119,7 @@ fun MessageNavSheet(
                             Modifier
                                 .widthIn(min = 26.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(if (current) colors.accent else colors.surfaceStroke)
+                                .background(if (current) colors.accentFill else colors.surfaceStroke)
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                             contentAlignment = Alignment.Center,
                         ) {

@@ -344,7 +344,11 @@ fun SessionDetailScreen(
     )
     val pickImages = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(AttachmentPrep.MAX_COUNT),
-    ) { uris -> if (uris.isNotEmpty()) viewModel.addAttachments(uris, context.contentResolver) }
+    ) { uris ->
+        if (uris.isNotEmpty()) viewModel.addAttachments(uris, context.contentResolver)
+        // The tile that launched it is part of the compose sheet: the pick is the answer to it.
+        showInsert = false
+    }
 
     if (showFullComposer) FullScreenComposerDialog(
         text = draft,
@@ -361,6 +365,9 @@ fun SessionDetailScreen(
         ComposeInsertSheet(
             viewModel = viewModel,
             onInsert = { transform -> draft = transform(draft) },
+            // The picker is launched from the tile rather than from a menu item: the sheet stays
+            // up under it and closes when the images come back (or with the back gesture).
+            onPickImages = { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onDismiss = { showInsert = false },
         )
     }
@@ -1086,14 +1093,17 @@ fun SessionDetailScreen(
                     },
                     isInFlight = ui.isInFlight,
                     onStop = viewModel::cancel,
-                    // Mid-turn the bar carries the queue (and note) buttons too; the insert sheet
-                    // gives up its slot to keep the field usable on a phone.
-                    onPlus = if (ui.isInFlight) null else ({ showInsert = true }),
+                    // The insert sheet: a photo, a file, or one of the agent's own lists. It opens
+                    // mid-turn too — the action row gives the field its width back, so the "+" costs
+                    // the draft nothing, and a file or an expert is exactly what a running turn's
+                    // next note is made of.
+                    onPlus = { showInsert = true },
                     onQueue = if (ui.isInFlight) ({
                         viewModel.send(viewModel.composer.encode(draft))
                         draft = ""
                     }) else null,
-                    onAttach = { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    // The agent and its model, where the draft is written.
+                    leading = { ComposerOptionsChip(viewModel, ui.agent) { showOptions = true } },
                     onExpand = { showFullComposer = true },
                     canSendOverride = ui.attachments.isNotEmpty(),
                     onSendNote = if (ui.supportsNotes && noteChannelLive) {

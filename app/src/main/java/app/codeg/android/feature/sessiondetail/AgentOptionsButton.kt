@@ -5,8 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -127,6 +131,62 @@ internal fun AgentOptionsButton(
         if (summaryShown) {
             SettingsSummary(parts, Modifier.widthIn(max = maxSummaryWidth).padding(end = 4.dp))
         }
+    }
+}
+
+/**
+ * The same summary, in the composer's action row: the agent, the model (or whatever leads the
+ * settings) and the chevron that opens [AgentOptionsSheet] — where the model is actually picked.
+ *
+ * The top bar shows the summary only from 600dp up, so on a phone this chip is where the running
+ * model is readable at all. It reads the same [SessionDetailViewModel.optionsSummary], so it
+ * agrees with the sheet and with what the agent published, and never spawns a probe agent.
+ */
+@Composable
+internal fun ComposerOptionsChip(
+    viewModel: SessionDetailViewModel,
+    agent: AgentType,
+    onClick: () -> Unit,
+) {
+    val colors = CodegTheme.colors
+    val summary by viewModel.optionsSummary.collectAsStateWithLifecycle()
+    val modeTitle = stringResource(R.string.agentopts_mode_name)
+    val parts = remember(summary, agent, modeTitle) {
+        SessionSettings.summaryParts(
+            summary?.takeIf { it.agent == agent }?.settings(modeTitle).orEmpty(),
+        )
+    }
+    val label = stringResource(R.string.session_agent_options)
+    val shown = parts.firstOrNull()
+    Row(
+        Modifier
+            .heightIn(min = 40.dp)
+            .widthIn(max = 168.dp)
+            .clip(RoundedCornerShape(50))
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
+            .padding(start = 6.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        AgentAvatar(agent, size = 20.dp)
+        // The model leads the settings; until a catalog exists the agent's own name stands in.
+        Text(
+            shown ?: agent.displayName,
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (shown != null) colors.textSecondary else colors.textTertiary,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(
+            Icons.Rounded.ExpandMore,
+            contentDescription = null,
+            tint = colors.textTertiary,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 

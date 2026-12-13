@@ -57,6 +57,7 @@ import app.codeg.android.core.network.conversationMoved
 import app.codeg.android.core.network.displayMessage
 import app.codeg.android.core.network.isStaleConnection
 import app.codeg.android.core.network.rewindRefusedReason
+import app.codeg.android.core.model.WorkspaceFileEntry
 import app.codeg.android.core.model.WorkspaceSearchRequest
 import app.codeg.android.feature.sessiondetail.composer.ComposerReferenceCodec
 import app.codeg.android.feature.sessiondetail.ask.AskQuote
@@ -150,6 +151,10 @@ private const val MAX_REVEAL_PAGES = 10
  *  match the send-flow literal — the transient status micro-copy is intentionally not
  *  localized (see the app's i18n notes). */
 private const val STATUS_THINKING = "Thinking…"
+
+/** The compose sheet's file search: its own consumer id, and how many hits one query returns. */
+private const val INSERT_FILE_SEARCH_CONSUMER = "compose-sheet"
+private const val INSERT_FILE_SEARCH_LIMIT = 40
 
 /**
  * Drives the session detail screen end to end: loads the persisted transcript,
@@ -500,6 +505,9 @@ class SessionDetailViewModel @Inject constructor(
     )
 
     private fun composerClient(): CodegClient = client ?: throw IllegalStateException("No server")
+
+    /** The compose sheet's file search generations; strictly increasing, as the backend requires. */
+    private var insertFileSearchGeneration = 0L
 
     /** The event subscription to [connectionId]. See [streamListener]. */
     private val stream = SessionStream(
@@ -3680,6 +3688,22 @@ class SessionDetailViewModel @Inject constructor(
     /** The commands the agent advertises, all of them, as the web lists them — the same list
      *  the composer's inline `/` menu shows ([ComposerSuggestions.loadCommands]). */
     suspend fun loadSlashCommands(): List<AvailableCommandInfo> = composer.loadCommands()
+
+    /**
+     * Workspace files matching [query], for the compose sheet's file picker: the same server
+     * search the `@` panel runs, but driven from the sheet rather than a trigger in the text.
+     *
+     * The generation strictly increases per call and the consumer is this picker alone, so a
+     * query that has been superseded comes back empty (the backend drops stale generations)
+     * instead of landing over the newer results.
+     */
+    suspend fun searchWorkspaceFiles(query: String): List<WorkspaceFileEntry> {
+        val root = folder?.path?.takeIf { it.isNotEmpty() } ?: return emptyList()
+        val c = client ?: return emptyList()
+        val request = WorkspaceSearchRequest(INSERT_FILE_SEARCH_CONSUMER, ++insertFileSearchGeneration)
+        return runCatching { c.searchWorkspaceFiles(root, query, INSERT_FILE_SEARCH_LIMIT, request) }
+            .getOrDefault(emptyList())
+    }
 
     /**
      * The agent's commands, cheapest source first: the live connection this screen holds (works

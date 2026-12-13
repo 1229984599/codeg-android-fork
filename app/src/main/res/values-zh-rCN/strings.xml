@@ -1143,7 +1143,8 @@
 
     <!-- ===== Session Detail · Composer ===== -->
     <string name="compose_insert">插入</string>
-    <string name="compose_attach_image">添加图片</string>
+    <string name="compose_add_photo">照片</string>
+    <string name="compose_add_file">文件</string>
     <string name="compose_message_placeholder">输入消息</string>
     <string name="compose_use_suggestion">使用建议的消息</string>
     <string name="compose_queue">加入队列</string>
@@ -1691,10 +1692,13 @@
     <string name="insert_quick_messages">快捷消息</string>
     <string name="insert_experts">专家</string>
     <string name="insert_commands">命令</string>
+    <string name="insert_skills">技能</string>
     <string name="insert_empty_quick">暂无快捷消息。</string>
     <string name="insert_empty_experts">没有与该智能体关联的专家。</string>
     <string name="compose_experts_load_failed">无法加载专家</string>
     <string name="insert_empty_commands">暂无可用的斜杠命令。</string>
+    <string name="insert_file_search">搜索工作区文件…</string>
+    <string name="insert_empty_files">没有匹配的文件。</string>
 
     <!-- ===== Session Detail · Composer inline / menu and @ panel ===== -->
     <string name="composer_suggest_loading_commands">正在加载命令…</string>

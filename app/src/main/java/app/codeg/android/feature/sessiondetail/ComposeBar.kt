@@ -11,10 +11,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -81,29 +81,33 @@ import app.codeg.android.R
 import app.codeg.android.core.designsystem.theme.CodegTheme
 
 /**
- * How many lines the bar's field shows before it scrolls. The field sits above the
- * keyboard, so every line it steals is a line of conversation the user loses; three is
- * where a prompt stops being readable at a glance in the bar. Anything longer is reviewed
- * in [FullScreenComposerDialog].
+ * How many lines the bar's field shows before it scrolls. The bar is a card with the draft on top
+ * and the actions on a row of their own, so the field is no longer sharing its width with a
+ * button cluster: six lines is where a prompt stops being readable at a glance in the bar, and
+ * anything longer is reviewed in [FullScreenComposerDialog].
  */
-private const val COMPOSER_MAX_LINES = 3
+private const val COMPOSER_MAX_LINES = 6
 
 /** Draft length past which the full-screen editor is offered, as a glyph inside the field. */
 private const val EXPAND_HINT_CHARS = 80
 
+/** The least the draft's area takes, so an empty composer still looks like somewhere to write. */
+private val COMPOSER_FIELD_MIN_HEIGHT = 46.dp
+
 /**
- * The prompt composer pinned to the bottom of the session detail screen: a multiline text field
- * flanked by the insert ("+") and attach buttons and the send / stop action. The send button
- * morphs between Send and Stop with a Material scale-and-fade transition and an accent↔danger
- * colour tween. The bar-level actions are Material [FilledIconButton] / [FilledTonalIconButton]s,
- * so they carry native ripples and 40dp touch targets.
+ * The prompt composer pinned to the bottom of the session detail screen: ONE card holding the
+ * draft on top and a row of actions under it — [leading] (the agent/model chip), the insert
+ * ("+"), the queue, the note and the send / stop action. The send button morphs between Send and
+ * Stop with a Material scale-and-fade transition and an accent↔danger colour tween.
  *
- * Insert and attach keep a button each: folding attach into the "+" menu saved 48dp and broke the
- * picker — a photo picker launched from a menu item that is dismissing itself never comes up.
- * What is folded in is the rest of the cluster: clear, expand and fill-the-suggestion are glyphs
- * *inside* the field ([InlineFieldAction]), which is where the width went. Width is the scarce
- * resource at the foot of a phone screen; when every one of these held a 48dp slot, a short draft
- * wrapped one character per line and buried the text the user was trying to read.
+ * The split is the whole design. Side by side, every button took its width out of the field, and
+ * a phone's bottom row came down to about a hundred dp of text: a seven-character draft wrapped
+ * one character per line. Given its own row the cluster costs the field nothing, so the draft
+ * gets the full width and grows to [COMPOSER_MAX_LINES] lines before it scrolls.
+ *
+ * The cluster is therefore the only place a 48dp target costs anything, and what sits there is
+ * what earns it: insert, queue, note, send. Clear, expand and fill-the-suggestion are glyphs
+ * *inside* the field ([InlineFieldAction]) — they are about the text, and they are read with it.
  *
  * While a turn is running the bar has a second job: on sessions that accept mid-turn
  * steering notes ([onSendNote]) the text field stays live and grows a note button beside
@@ -119,7 +123,8 @@ fun ComposeBar(
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
     onPlus: (() -> Unit)? = null,
-    onAttach: (() -> Unit)? = null,
+    /** The head of the action row: the agent and what it is set to, which opens the options sheet. */
+    leading: (@Composable () -> Unit)? = null,
     /** Open the long-draft editor, offered in-field once the draft outgrows [COMPOSER_MAX_LINES]. */
     onExpand: (() -> Unit)? = null,
     canSendOverride: Boolean = false,
@@ -189,80 +194,34 @@ fun ComposeBar(
         // separator the bottom navigation bar uses, so every bottom-chrome surface is
         // delineated from its content the same way.
         HorizontalDivider(thickness = Dp.Hairline, color = colors.surfaceStroke)
-        Row(
-            modifier = Modifier
+        // The bar's own surface: it runs on under the gesture bar; the card stops above it. With
+        // the keyboard up the screen's imePadding has already taken this, so it adds nothing then.
+        Column(
+            Modifier
                 .fillMaxWidth()
                 .background(colors.bgElevated.copy(alpha = 0.92f))
-                // The surface runs on under the gesture bar; the controls stop above it. With
-                // the keyboard up the screen's imePadding has already taken this, so it adds
-                // nothing then.
                 .navigationBarsPadding()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
         ) {
-            // Insert and attach keep a slot each. Folding them into one "+" menu was cheaper by
-            // 48dp and unusable: the picker is launched from a menu item, and a menu dismissing
-            // itself takes the activity result with it — the photo picker never opened.
-            if (onPlus != null) {
-                FilledTonalIconButton(
-                    onClick = onPlus,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = colors.textPrimary.copy(alpha = 0.06f),
-                        contentColor = colors.textSecondary,
-                    ),
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.compose_insert), modifier = Modifier.size(22.dp))
-                }
-            }
-            if (onAttach != null) {
-                FilledTonalIconButton(
-                    onClick = onAttach,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = colors.textPrimary.copy(alpha = 0.06f),
-                        contentColor = colors.textSecondary,
-                    ),
-                ) {
-                    Icon(Icons.Rounded.Image, contentDescription = stringResource(R.string.compose_attach_image), modifier = Modifier.size(20.dp))
-                }
-            }
-            // The small in-field actions: clear, expand, fill the suggestion. They are drawn
-            // inside the field's own padding, so they cost the row a glyph and not a 48dp
-            // touch target — the widths those buttons took are what wrapped a short draft one
-            // character per line and buried it.
-            val useSuggestion = suggestion?.takeIf { text.isEmpty() && onSendNote == null && it.isNotBlank() }
-            val fieldActions = buildList {
-                if (useSuggestion != null) add(
-                    FieldAction(Icons.AutoMirrored.Rounded.KeyboardTab, stringResource(R.string.compose_use_suggestion)) { onTextChange(useSuggestion) },
-                )
-                if (onExpand != null && text.length >= EXPAND_HINT_CHARS) add(
-                    FieldAction(Icons.Rounded.OpenInFull, stringResource(R.string.compose_expand)) { onExpand() },
-                )
-                // Clear the draft in one tap, while there is something to clear and nothing sending.
-                if (text.isNotEmpty() && !isInFlight && onSendNote == null) add(
-                    FieldAction(Icons.Rounded.Close, stringResource(R.string.compose_clear)) { onTextChange("") },
-                )
-            }
-            Box(
+            // The card. Its corner is the bar's shape now that there is one box instead of a
+            // field and a strip of buttons trading widths.
+            Column(
                 Modifier
-                    .weight(1f)
-                    // The icon buttons lay out at their 48dp touch target with the 40dp disc
-                    // centred in it; the same margin here keeps the field level with the discs
-                    // (the row aligns bottoms so a growing draft keeps them at its foot).
-                    .padding(vertical = 4.dp)
-                    .heightIn(min = 40.dp)
-                    .background(colors.codeSurface, RoundedCornerShape(20.dp))
-                    .border(0.5.dp, colors.surfaceStroke, RoundedCornerShape(20.dp))
-                    // One 24sp line plus this is exactly the buttons' 40dp, so a one-line field
-                    // sits level with them. The end is tighter when glyphs sit there, since
-                    // they bring their own margin.
-                    .padding(start = 14.dp, end = if (fieldActions.isEmpty()) 14.dp else 6.dp, top = 8.dp, bottom = 8.dp),
-                contentAlignment = Alignment.CenterStart,
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(colors.codeSurface)
+                    .border(0.5.dp, colors.surfaceStroke, RoundedCornerShape(22.dp))
+                    .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    // The placeholder shares the field's own slot rather than the whole box, so
-                    // it wraps where the text will and never runs under the glyphs.
-                    Box(Modifier.weight(1f)) {
+                // The draft, full width, bottom-aligned in a box that never collapses to a
+                // hairline: what the user is writing is the bar's subject.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = COMPOSER_FIELD_MIN_HEIGHT),
+                        contentAlignment = Alignment.BottomStart,
+                    ) {
                         val offered = suggestion?.takeIf { text.isEmpty() && onSendNote == null && it.isNotBlank() }
                         if (offered != null) {
                             Text(
@@ -298,9 +257,9 @@ fun ComposeBar(
                             },
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.textPrimary),
                             cursorBrush = SolidColor(colors.accent),
-                            // Two lines and then it scrolls inside the box: the bar's height
-                            // belongs to the conversation, and a long prompt is reviewed in
-                            // the full-screen editor the glyph offers.
+                            // Six lines and then it scrolls inside the card: past that the bar
+                            // would be the screen, and a long prompt is reviewed in the
+                            // full-screen editor the glyph offers.
                             maxLines = COMPOSER_MAX_LINES,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -322,90 +281,133 @@ fun ComposeBar(
                                 },
                         )
                     }
+                    // The glyphs that are about the text itself, at the foot of the text.
+                    val useSuggestion = suggestion?.takeIf { text.isEmpty() && onSendNote == null && it.isNotBlank() }
+                    val fieldActions = buildList {
+                        if (useSuggestion != null) add(
+                            FieldAction(Icons.AutoMirrored.Rounded.KeyboardTab, stringResource(R.string.compose_use_suggestion)) { onTextChange(useSuggestion) },
+                        )
+                        if (onExpand != null && text.length >= EXPAND_HINT_CHARS) add(
+                            FieldAction(Icons.Rounded.OpenInFull, stringResource(R.string.compose_expand)) { onExpand() },
+                        )
+                        // Clear the draft in one tap, while there is something to clear and nothing sending.
+                        if (text.isNotEmpty() && !isInFlight && onSendNote == null) add(
+                            FieldAction(Icons.Rounded.Close, stringResource(R.string.compose_clear)) { onTextChange("") },
+                        )
+                    }
                     fieldActions.forEach { action ->
                         InlineFieldAction(action.icon, action.label, action.onClick)
                     }
                 }
-            }
 
-            if (onSendNote != null) {
-                val noteLabel = stringResource(R.string.feedback_send)
-                FilledIconButton(
-                    onClick = onSendNote,
-                    enabled = canSendNote,
-                    // The name lives on the button, not the icon: the icon is swapped for a
-                    // progress spinner mid-submit, and a label that comes and goes with the
-                    // child would leave the control unnamed exactly while it is busy.
-                    modifier = Modifier.semantics { contentDescription = noteLabel },
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = colors.accentFill,
-                        contentColor = colors.onAccent,
-                        disabledContainerColor = colors.accentFill.copy(alpha = 0.4f),
-                        disabledContentColor = colors.onAccent.copy(alpha = 0.7f),
-                    ),
+                // The action row: the agent chip on the left, then the actions that act on the
+                // draft as a whole — insert, queue, steer, send.
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (sendingNote) {
-                        CircularProgressIndicator(
-                            color = colors.onAccent,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = if (noteLandsInstantly) Icons.Rounded.Bolt else Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
+                    leading?.invoke()
+                    Spacer(Modifier.weight(1f))
+
+                    if (onPlus != null) {
+                        FilledTonalIconButton(
+                            onClick = onPlus,
+                            modifier = Modifier.padding(start = 4.dp),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = colors.textPrimary.copy(alpha = 0.06f),
+                                contentColor = colors.textSecondary,
+                            ),
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.compose_insert), modifier = Modifier.size(22.dp))
+                        }
                     }
-                }
-            }
 
-            if (onQueue != null) {
-                FilledTonalIconButton(
-                    onClick = onQueue,
-                    enabled = canQueue,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = colors.accent.copy(alpha = 0.16f),
-                        contentColor = colors.accent,
-                        disabledContainerColor = colors.textPrimary.copy(alpha = 0.06f),
-                        disabledContentColor = colors.textTertiary,
-                    ),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.PlaylistAdd,
-                        contentDescription = stringResource(R.string.compose_queue),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
+                    if (onQueue != null) {
+                        FilledTonalIconButton(
+                            onClick = onQueue,
+                            enabled = canQueue,
+                            modifier = Modifier.padding(start = 6.dp),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = colors.accent.copy(alpha = 0.16f),
+                                contentColor = colors.accent,
+                                disabledContainerColor = colors.textPrimary.copy(alpha = 0.06f),
+                                disabledContentColor = colors.textTertiary,
+                            ),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                contentDescription = stringResource(R.string.compose_queue),
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
 
-            FilledIconButton(
-                onClick = {
-                    // A send and a stop are both a deliberate, irreversible tap: say so.
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (isInFlight) onStop() else onSend()
-                },
-                enabled = canSend || isInFlight,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = sendContainer,
-                    contentColor = colors.onAccent,
-                    disabledContainerColor = colors.accentFill.copy(alpha = 0.4f),
-                    disabledContentColor = colors.onAccent.copy(alpha = 0.7f),
-                ),
-            ) {
-                AnimatedContent(
-                    targetState = isInFlight,
-                    transitionSpec = {
-                        (fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.6f)) togetherWith
-                            (fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.6f))
-                    },
-                    label = "send-stop-icon",
-                ) { inFlight ->
-                    Icon(
-                        imageVector = if (inFlight) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
-                        contentDescription = if (inFlight) stringResource(R.string.compose_stop) else stringResource(R.string.compose_send),
-                        modifier = Modifier.size(20.dp),
-                    )
+                    if (onSendNote != null) {
+                        val noteLabel = stringResource(R.string.feedback_send)
+                        FilledIconButton(
+                            onClick = onSendNote,
+                            enabled = canSendNote,
+                            // The name lives on the button, not the icon: the icon is swapped for a
+                            // progress spinner mid-submit, and a label that comes and goes with the
+                            // child would leave the control unnamed exactly while it is busy.
+                            modifier = Modifier
+                                .padding(start = 6.dp)
+                                .semantics { contentDescription = noteLabel },
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = colors.accentFill,
+                                contentColor = colors.onAccent,
+                                disabledContainerColor = colors.accentFill.copy(alpha = 0.4f),
+                                disabledContentColor = colors.onAccent.copy(alpha = 0.7f),
+                            ),
+                        ) {
+                            if (sendingNote) {
+                                CircularProgressIndicator(
+                                    color = colors.onAccent,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = if (noteLandsInstantly) Icons.Rounded.Bolt else Icons.AutoMirrored.Rounded.Send,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    FilledIconButton(
+                        onClick = {
+                            // A send and a stop are both a deliberate, irreversible tap: say so.
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (isInFlight) onStop() else onSend()
+                        },
+                        enabled = canSend || isInFlight,
+                        modifier = Modifier.padding(start = 6.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = sendContainer,
+                            contentColor = colors.onAccent,
+                            disabledContainerColor = colors.accentFill.copy(alpha = 0.4f),
+                            disabledContentColor = colors.onAccent.copy(alpha = 0.7f),
+                        ),
+                    ) {
+                        AnimatedContent(
+                            targetState = isInFlight,
+                            transitionSpec = {
+                                (fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.6f)) togetherWith
+                                    (fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.6f))
+                            },
+                            label = "send-stop-icon",
+                        ) { inFlight ->
+                            Icon(
+                                imageVector = if (inFlight) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
+                                contentDescription = if (inFlight) stringResource(R.string.compose_stop) else stringResource(R.string.compose_send),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
             }
         }

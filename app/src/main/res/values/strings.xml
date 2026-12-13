@@ -1151,7 +1151,8 @@
 
     <!-- ===== Session Detail · Composer ===== -->
     <string name="compose_insert">Insert</string>
-    <string name="compose_attach_image">Attach image</string>
+    <string name="compose_add_photo">Photo</string>
+    <string name="compose_add_file">File</string>
     <string name="compose_message_placeholder">Message</string>
     <string name="compose_use_suggestion">Use the suggested message</string>
     <string name="compose_queue">Queue message</string>
@@ -1736,10 +1737,13 @@
     <string name="insert_quick_messages">Quick Messages</string>
     <string name="insert_experts">Experts</string>
     <string name="insert_commands">Commands</string>
+    <string name="insert_skills">Skills</string>
     <string name="insert_empty_quick">No quick messages.</string>
     <string name="insert_empty_experts">No experts linked to this agent.</string>
     <string name="compose_experts_load_failed">Couldn\'t load experts</string>
     <string name="insert_empty_commands">No slash commands available.</string>
+    <string name="insert_file_search">Search workspace files…</string>
+    <string name="insert_empty_files">No matching files.</string>
 
     <!-- ===== Session Detail · Composer inline / menu and @ panel ===== -->
     <string name="composer_suggest_loading_commands">Loading commands…</string>

@@ -1151,10 +1151,9 @@
 
     <!-- ===== Session Detail · Composer ===== -->
     <string name="compose_insert">Insert</string>
-    <string name="compose_add_photo">Photo</string>
-    <string name="compose_take_photo">Camera</string>
+    <string name="compose_add_photo">Camera / Photo</string>
     <string name="compose_add_file">File</string>
-    <string name="compose_camera_unavailable">No camera app answered. Photo not taken.</string>
+    <string name="compose_photo_unavailable">Nothing answered the camera or the gallery. No photo taken.</string>
     <string name="compose_file_unsupported">%1$s is not text and not an image — the prompt can carry only those.</string>
     <string name="compose_file_too_large">%1$s is too large to inline, or could not be read.</string>
     <string name="compose_message_placeholder">Message</string>

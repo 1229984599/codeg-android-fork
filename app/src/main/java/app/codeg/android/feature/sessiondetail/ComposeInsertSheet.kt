@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -124,10 +123,8 @@ fun ComposeInsertSheet(
     viewModel: SessionDetailViewModel,
     onInsert: ((String) -> String) -> Unit,
     onDismiss: () -> Unit,
-    /** The camera app, through this app's own provider. Null hides the tile. */
-    onTakePhoto: (() -> Unit)? = null,
-    /** The gallery. Null hides the tile. */
-    onPickImages: (() -> Unit)? = null,
+    /** The camera or the gallery — one tile, one chooser, and the user picks inside it. Null hides it. */
+    onPickPhoto: (() -> Unit)? = null,
     /** The system file picker, any type: what can actually be sent is [PickedFile]'s business. */
     onPickFile: (() -> Unit)? = null,
 ) {
@@ -176,13 +173,11 @@ fun ComposeInsertSheet(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // What comes from outside the draft: the three system pickers.
+            // What comes from outside the draft: one tile for a picture (the system chooser decides
+            // whether that is the camera or the gallery) and one for any file.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (onTakePhoto != null) {
-                    InsertTile(Icons.Rounded.PhotoCamera, stringResource(R.string.compose_take_photo), selected = false, onClick = onTakePhoto)
-                }
-                if (onPickImages != null) {
-                    InsertTile(Icons.Rounded.Image, stringResource(R.string.compose_add_photo), selected = false, onClick = onPickImages)
+                if (onPickPhoto != null) {
+                    InsertTile(Icons.Rounded.PhotoCamera, stringResource(R.string.compose_add_photo), selected = false, onClick = onPickPhoto)
                 }
                 if (onPickFile != null) {
                     InsertTile(Icons.Rounded.AttachFile, stringResource(R.string.compose_add_file), selected = false, onClick = onPickFile)

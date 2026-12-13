@@ -1,33 +1,20 @@
 package app.codeg.android.feature.sessiondetail
 
-import android.app.Activity
+import android.content.ClipData
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import androidx.activity.result.contract.ActivityResultContract
 import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 
-/**
- * The camera app, handed the URI the capture should be written to.
- *
- * `ActivityResultContracts.TakePicture` builds the same intent but adds no flags, and a
- * `content://` output URI is worthless to another app without them: the camera app writes nothing
- * and reports failure on the devices that check. The grant is the whole reason this exists.
- */
-internal class CapturePhoto : ActivityResultContract<Uri, Boolean>() {
-    override fun createIntent(context: Context, input: Uri): Intent =
-        Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-            .putExtra(MediaStore.EXTRA_OUTPUT, input)
-            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-
-    override fun parseResult(resultCode: Int, intent: Intent?): Boolean = resultCode == Activity.RESULT_OK
-}
+/** The grant a camera app needs to write the capture into our own provider's file. */
+private const val URI_GRANT_FLAGS =
+    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
 
 /**
  * A workspace capture is written here before the camera hands it back; declared in
@@ -73,6 +60,35 @@ internal object ComposerFilePick {
         root.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.deleteRecursively() }
         val file = File(root, "capture-${System.currentTimeMillis()}.jpg")
         return FileProvider.getUriForFile(context, "${context.packageName}.renderfiles", file)
+    }
+
+    /**
+     * One tap for both ways of getting a picture: the system chooser over the camera and the
+     * gallery, with [captureTarget] already made so the capture intent can carry it as one of its
+     * options. The user picks, not us — and the gallery half can hand back several images at once.
+     *
+     * The grant travels twice because a chooser is a separate activity launching the target:
+     * the flags alone are enough for a direct launch and not always through `EXTRA_INITIAL_INTENTS`,
+     * and ClipData is what carries the URI permission across the handoff.
+     */
+    fun photoChooserIntent(captureTarget: Uri?): Intent {
+        val gallery = Intent(Intent.ACTION_GET_CONTENT)
+            .setType("image/*")
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        val capture = captureTarget?.let { target ->
+            Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(MediaStore.EXTRA_OUTPUT, target)
+                .addFlags(URI_GRANT_FLAGS)
+                .apply { clipData = ClipData.newRawUri("capture", target) }
+        }
+        return Intent.createChooser(gallery, null).apply {
+            capture?.let { putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(it)) }
+            if (captureTarget != null) {
+                addFlags(URI_GRANT_FLAGS)
+                clipData = ClipData.newRawUri("capture", captureTarget)
+            }
+        }
     }
 
     /** What [uri] holds, as far as this client can carry it. */

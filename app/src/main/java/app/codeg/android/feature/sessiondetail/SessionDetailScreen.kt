@@ -1,8 +1,8 @@
 package app.codeg.android.feature.sessiondetail
 
+import android.app.Activity
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -343,23 +343,20 @@ fun SessionDetailScreen(
         onOpenSession = onOpenSession,
         onDismiss = { showOptions = false },
     )
-    val pickImages = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(AttachmentPrep.MAX_COUNT),
-    ) { uris ->
-        if (uris.isNotEmpty()) viewModel.addAttachments(uris, context.contentResolver)
-        // The tile that launched it is part of the compose sheet: the pick is the answer to it.
-        showInsert = false
-    }
-
-    // The camera's target has to outlive the launch (the result arrives after a round trip through
-    // another activity), so it is held here rather than made inside the callback. The contract is
-    // this app's own: it is what grants the camera app write access to the URI ([CapturePhoto]).
+    // One launch for both ways of getting a picture. The camera's target has to outlive it (the
+    // result arrives after a round trip through another activity), so it is held here; the
+    // chooser carries it as one of its options — camera or gallery, whichever the user taps.
     var pendingCapture by remember { mutableStateOf<Uri?>(null) }
-    val captureContract = remember { CapturePhoto() }
-    val takePhoto = rememberLauncherForActivityResult(captureContract) { saved ->
-        val uri = pendingCapture
-        if (saved && uri != null) viewModel.addAttachments(listOf(uri), context.contentResolver)
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uris = buildList {
+            result.data?.data?.let { add(it) }
+            result.data?.clipData?.let { clip -> for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { add(it) } }
+            // Nothing in the data and a success: the camera wrote to the target we handed it.
+            if (isEmpty() && result.resultCode == Activity.RESULT_OK) pendingCapture?.let { add(it) }
+        }
+        if (uris.isNotEmpty()) viewModel.addAttachments(uris, context.contentResolver)
         pendingCapture = null
+        // The tile that launched it is part of the compose sheet: the pick answers it.
         showInsert = false
     }
 
@@ -401,17 +398,12 @@ fun SessionDetailScreen(
             onInsert = { transform -> draft = transform(draft) },
             // Each picker is launched from its own tile, and the sheet stays up under it: a tile
             // that dismisses its own sheet before launching races the activity result.
-            onTakePhoto = {
+            onPickPhoto = {
                 val target = runCatching { ComposerFilePick.captureTarget(context) }.getOrNull()
-                if (target == null) {
-                    viewModel.showNoticeText(context.getString(R.string.compose_camera_unavailable), isError = true)
-                } else {
-                    pendingCapture = target
-                    runCatching { takePhoto.launch(target) }
-                        .onFailure { viewModel.showNoticeText(context.getString(R.string.compose_camera_unavailable), isError = true) }
-                }
+                pendingCapture = target
+                runCatching { pickPhoto.launch(ComposerFilePick.photoChooserIntent(target)) }
+                    .onFailure { viewModel.showNoticeText(context.getString(R.string.compose_photo_unavailable), isError = true) }
             },
-            onPickImages = { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onPickFile = { pickFile.launch(arrayOf("*/*")) },
             onDismiss = { showInsert = false },
         )

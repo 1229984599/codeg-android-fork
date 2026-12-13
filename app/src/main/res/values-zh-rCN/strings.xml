@@ -1143,10 +1143,9 @@
 
     <!-- ===== Session Detail · Composer ===== -->
     <string name="compose_insert">插入</string>
-    <string name="compose_add_photo">照片</string>
-    <string name="compose_take_photo">拍照</string>
+    <string name="compose_add_photo">拍照 / 照片</string>
     <string name="compose_add_file">文件</string>
-    <string name="compose_camera_unavailable">没有可用的相机应用，未能拍照。</string>
+    <string name="compose_photo_unavailable">相机和相册都没有响应，未获取到照片。</string>
     <string name="compose_file_unsupported">%1$s 既不是文本也不是图片——提示只能带这两类内容。</string>
     <string name="compose_file_too_large">%1$s 太大，无法内联，或读取失败。</string>
     <string name="compose_message_placeholder">输入消息</string>

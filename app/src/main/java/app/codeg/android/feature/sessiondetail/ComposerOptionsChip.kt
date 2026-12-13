@@ -78,8 +78,15 @@ internal fun ComposerOptionsChip(
     val shown = parts.firstOrNull()
 
     LaunchedEffect(agent, conversationId, isInFlight, sheetOpen) {
-        if (isInFlight || sheetOpen) return@LaunchedEffect
+        if (sheetOpen) return@LaunchedEffect
+        // Read on the way in even mid-turn. "Connecting…" is exactly the window with no push to
+        // wait for — the connection is still being resolved — so with the read gated on the turn
+        // the chip had nothing but the agent's own name to show until that turn ended. This costs
+        // one snapshot read, the same one the sheet does when it opens.
         viewModel.refreshLiveSelectors()
+        // Mid-turn the values arrive as pushes; a read here would only race them. Once the turn
+        // settles, read again: the agent may have moved its own mode (a plan exit does).
+        if (isInFlight) return@LaunchedEffect
         delay(SUMMARY_SETTLE_MS)
         viewModel.refreshLiveSelectors()
     }

@@ -1746,6 +1746,8 @@
     <string name="insert_empty_experts">No experts linked to this agent.</string>
     <string name="compose_experts_load_failed">Couldn\'t load experts</string>
     <string name="insert_empty_commands">No slash commands available.</string>
+    <string name="insert_search">Filter…</string>
+    <string name="insert_no_matches">Nothing matches “%1$s”.</string>
 
     <!-- ===== Session Detail · Composer inline / menu and @ panel ===== -->
     <string name="composer_suggest_loading_commands">Loading commands…</string>

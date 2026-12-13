@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -91,6 +94,14 @@ private const val COMPOSER_MAX_LINES = 6
 
 /** Draft length past which the full-screen editor is offered, as a glyph inside the field. */
 private const val EXPAND_HINT_CHARS = 80
+
+/** Lines a placeholder may take. A hint that runs long pushes the card up; the draft is what
+ *  grows. */
+private const val COMPOSER_PLACEHOLDER_MAX_LINES = 2
+
+/** The least a two-glyph rail takes: 28dp of glyph at each end, and 20dp of nothing between
+ *  them, so neither is inside a thumb's reach of the other. */
+private val COMPOSER_GLYPH_RAIL_MIN_HEIGHT = 76.dp
 
 /** The least the draft's area takes, so an empty composer still looks like somewhere to write. */
 private val COMPOSER_FIELD_MIN_HEIGHT = 46.dp
@@ -158,6 +169,10 @@ fun ComposeBar(
         if (field.text != text) field = TextFieldValue(text, TextRange(text.length))
     }
     var focused by remember { mutableStateOf(false) }
+    // The field, from anywhere in its box: a tap that lands on the box rather than on the text
+    // still has to put the caret in it and bring the keyboard up.
+    val focusRequester = remember { FocusRequester() }
+    val boxInteraction = remember { MutableInteractionSource() }
     val panel = suggestions?.panel?.collectAsStateWithLifecycle()?.value
     if (suggestions != null) {
         LaunchedEffect(suggestions, value.text, value.selection, focused) {
@@ -223,7 +238,16 @@ fun ComposeBar(
                     Box(
                         Modifier
                             .weight(1f)
-                            .heightIn(min = COMPOSER_FIELD_MIN_HEIGHT),
+                            .heightIn(min = COMPOSER_FIELD_MIN_HEIGHT)
+                            // A tap anywhere in the box belongs to the field. Without this, the box
+                            // swallowed the ones that missed the text: an empty field's own hit area
+                            // is one line at the bottom of the box, so with a suggestion's two lines
+                            // showing, a tap on it did nothing at all — no focus, no keyboard, no
+                            // way to type until the suggestion was filled in for you.
+                            .clickable(
+                                interactionSource = boxInteraction,
+                                indication = null,
+                            ) { focusRequester.requestFocus() },
                         contentAlignment = Alignment.BottomStart,
                     ) {
                         val offered = suggestion?.takeIf { text.isEmpty() && onSendNote == null && it.isNotBlank() }
@@ -232,7 +256,7 @@ fun ComposeBar(
                                 offered,
                                 color = colors.textTertiary,
                                 style = MaterialTheme.typography.bodyLarge,
-                                maxLines = COMPOSER_MAX_LINES,
+                                maxLines = COMPOSER_PLACEHOLDER_MAX_LINES,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         } else if (text.isEmpty()) {
@@ -249,7 +273,7 @@ fun ComposeBar(
                                 ),
                                 color = colors.textTertiary,
                                 style = MaterialTheme.typography.bodyLarge,
-                                maxLines = COMPOSER_MAX_LINES,
+                                maxLines = COMPOSER_PLACEHOLDER_MAX_LINES,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -267,6 +291,7 @@ fun ComposeBar(
                             maxLines = COMPOSER_MAX_LINES,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .focusRequester(focusRequester)
                                 .onFocusChanged { focused = it.isFocused }
                                 // A hardware keyboard drives an open menu: arrows move, Enter/Tab pick,
                                 // Escape closes. Soft keyboards send none of these as key events.
@@ -300,10 +325,15 @@ fun ComposeBar(
                         )
                     }
                     if (fieldActions.isNotEmpty()) {
+                        // The glyphs ride one rail at the field's right edge, pushed to its two
+                        // ends: expand at the top, clear at the bottom. Side by side they were a
+                        // thumb apart, and one of the two clears the draft.
                         Column(
-                            Modifier.padding(start = 4.dp),
+                            Modifier
+                                .padding(start = 4.dp)
+                                .heightIn(min = if (fieldActions.size > 1) COMPOSER_GLYPH_RAIL_MIN_HEIGHT else 0.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
                         ) {
                             fieldActions.forEach { action ->
                                 InlineFieldAction(action.icon, action.label, action.onClick)

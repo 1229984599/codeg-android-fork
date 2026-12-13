@@ -1701,6 +1701,8 @@
     <string name="insert_empty_experts">没有与该智能体关联的专家。</string>
     <string name="compose_experts_load_failed">无法加载专家</string>
     <string name="insert_empty_commands">暂无可用的斜杠命令。</string>
+    <string name="insert_search">筛选…</string>
+    <string name="insert_no_matches">没有匹配“%1$s”的内容。</string>
 
     <!-- ===== Session Detail · Composer inline / menu and @ panel ===== -->
     <string name="composer_suggest_loading_commands">正在加载命令…</string>

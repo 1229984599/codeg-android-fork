@@ -15,11 +15,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,13 +38,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.StringRes
 import app.codeg.android.R
 import app.codeg.android.core.designsystem.theme.CodegTheme
 import app.codeg.android.core.model.AgentType
@@ -135,6 +141,7 @@ fun ComposeInsertSheet(
     var reloadExperts by remember { mutableStateOf(0) }
     var commands by remember { mutableStateOf<List<AvailableCommandInfo>>(emptyList()) }
     var knownIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var query by remember { mutableStateOf("") }
 
     LaunchedEffect(source, reloadExperts) {
         loading = true
@@ -147,6 +154,21 @@ fun ComposeInsertSheet(
             null -> Unit
         }
         loading = false
+    }
+
+    // A fresh list starts unfiltered: the box filters what is under it, and it is not under the
+    // list that was there before.
+    LaunchedEffect(source) { query = "" }
+
+    val needle = query.trim().lowercase()
+    val filteredQuick = remember(quick, needle) {
+        quick.filter { needle.isEmpty() || it.title.contains(needle, true) || it.content.contains(needle, true) }
+    }
+    val filteredExperts = remember(experts, needle) {
+        experts.filter { needle.isEmpty() || it.metadata.title().contains(needle, true) || it.metadata.desc().contains(needle, true) }
+    }
+    val filteredCommands = remember(commands, needle) {
+        commands.filter { needle.isEmpty() || it.name.contains(needle, true) || (it.description ?: "").contains(needle, true) }
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = colors.bgElevated) {
@@ -171,13 +193,22 @@ fun ComposeInsertSheet(
             InsertSourceRow(stringResource(R.string.insert_experts), source == InsertSource.EXPERTS) { source = InsertSource.EXPERTS }
             InsertSourceRow(stringResource(R.string.insert_skills), source == InsertSource.SKILLS) { source = InsertSource.SKILLS }
 
+            // The filter. A catalog is not a menu: skills run to dozens, and the expert list is
+            // whatever the server holds, so picking by thumb is not picking at all.
+            if (source != null) {
+                InsertSearchField(query, { query = it })
+            }
+
             Box(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 120.dp, max = 380.dp)) {
                 when {
                     loading -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = colors.accent)
                     }
-                    source == InsertSource.QUICK -> InsertList(quick.isEmpty(), stringResource(R.string.insert_empty_quick)) {
-                        items(quick, key = { it.id }) { qm ->
+                    source == InsertSource.QUICK -> InsertList(
+                        filteredQuick.isEmpty(),
+                        insertEmptyText(R.string.insert_empty_quick, quick.isEmpty(), query.trim()),
+                    ) {
+                        items(filteredQuick, key = { it.id }) { qm ->
                             InsertRow(qm.title.ifEmpty { qm.content }, qm.content) {
                                 onInsert { draft -> ComposeInsert.appendMessage(qm.content, draft) }; onDismiss()
                             }
@@ -194,15 +225,21 @@ fun ComposeInsertSheet(
                             color = colors.accent, modifier = Modifier.clickable { reloadExperts++ },
                         )
                     }
-                    source == InsertSource.EXPERTS -> InsertList(experts.isEmpty(), stringResource(R.string.insert_empty_experts)) {
-                        items(experts, key = { it.id }) { ex ->
+                    source == InsertSource.EXPERTS -> InsertList(
+                        filteredExperts.isEmpty(),
+                        insertEmptyText(R.string.insert_empty_experts, experts.isEmpty(), query.trim()),
+                    ) {
+                        items(filteredExperts, key = { it.id }) { ex ->
                             InsertRow(ex.metadata.title(), ex.metadata.desc()) {
                                 onInsert { draft -> ComposeInsert.applyExpert(ex.id, draft, viewModel.agentForInsert, knownIds) }; onDismiss()
                             }
                         }
                     }
-                    else -> InsertList(commands.isEmpty(), stringResource(R.string.insert_empty_commands)) {
-                        items(commands, key = { it.name }) { cmd ->
+                    else -> InsertList(
+                        filteredCommands.isEmpty(),
+                        insertEmptyText(R.string.insert_empty_commands, commands.isEmpty(), query.trim()),
+                    ) {
+                        items(filteredCommands, key = { it.name }) { cmd ->
                             InsertRow(ComposeInsert.invocationToken(cmd.name), cmd.description ?: "", mono = true) {
                                 onInsert { draft -> ComposeInsert.appendCommand(cmd.name, draft) }; onDismiss()
                             }
@@ -210,6 +247,51 @@ fun ComposeInsertSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+/** The list's "nothing here" line: an empty catalog and an empty FILTER say different things. */
+@Composable
+private fun insertEmptyText(@StringRes emptyList: Int, sourceEmpty: Boolean, needle: String): String =
+    if (sourceEmpty) stringResource(emptyList) else stringResource(R.string.insert_no_matches, needle)
+
+/** The filter above the list: matches the row's own text, which is all the row shows. */
+@Composable
+private fun InsertSearchField(query: String, onQuery: (String) -> Unit) {
+    val colors = CodegTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.codeSurface)
+            .padding(horizontal = 10.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(18.dp))
+        Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
+            if (query.isEmpty()) {
+                Text(stringResource(R.string.insert_search), fontSize = 14.sp, color = colors.textTertiary)
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 14.sp, color = colors.textPrimary),
+                cursorBrush = SolidColor(colors.accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (query.isNotEmpty()) {
+            Icon(
+                Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.compose_clear),
+                tint = colors.textTertiary,
+                modifier = Modifier
+                    .size(20.dp)
+                    .clickable { onQuery("") },
+            )
         }
     }
 }

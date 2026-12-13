@@ -647,20 +647,6 @@ class ComposerSuggestions(
     /** The draft as it is sent: each mention token as its Markdown link. */
     fun encode(text: String): String = ComposerReferenceCodec.encode(text, references)
 
-    /**
-     * A file mention inserted from OUTSIDE the `@` panel — the compose sheet's file picker, which
-     * has no trigger to replace: it appends the token to the draft's end and registers the
-     * reference exactly as [pick] does, so [encode] still folds it into its link on the way out.
-     */
-    internal fun insertFile(entry: WorkspaceFileEntry, text: String): ComposerPick {
-        val root = context().workspaceRoot.orEmpty()
-        val reference = ComposerReference.file(entry.displayName, entry.path, root)
-        register(reference)
-        val token = reference.token + " "
-        val next = if (text.isBlank()) token else text.trimEnd() + " " + token
-        return ComposerPick(next, next.length)
-    }
-
     /** A sent message coming back to the composer: its links become tokens again (and are
      *  registered), so re-sending reproduces the original. */
     fun restore(wire: String): String {

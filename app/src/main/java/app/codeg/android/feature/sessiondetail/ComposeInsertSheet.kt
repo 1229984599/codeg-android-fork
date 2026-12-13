@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,10 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,8 +50,6 @@ import app.codeg.android.core.model.ExpertInstallStatus
 import app.codeg.android.core.model.ExpertLinkState
 import app.codeg.android.core.model.ExpertListItem
 import app.codeg.android.core.model.QuickMessage
-import app.codeg.android.core.model.WorkspaceFileEntry
-import kotlinx.coroutines.delay
 
 /** Draft transforms for the compose "+" inserts. Port of iOS `ComposeInsertModel`. */
 object ComposeInsert {
@@ -100,19 +96,21 @@ object ComposeInsert {
 /** The compose "+" expert list: what can be inserted, and every id a mention may name. */
 data class ExpertsForInsert(val items: List<ExpertListItem>, val knownIds: Set<String>)
 
-/** One of the sheet's lists. [PHOTO] is not a list: it hands off to the system picker. */
-private enum class InsertSource { QUICK, EXPERTS, SKILLS, FILES }
+/** One of the sheet's lists. The three tiles above it are not lists — each hands off to a
+ *  system app (camera, gallery, files) and comes back through the screen's launchers. */
+private enum class InsertSource { QUICK, EXPERTS, SKILLS }
 
 /**
  * What the compose "+" opens.
  *
- * Two halves, like the sheet it was modelled on: what goes INTO the draft from outside it
- * (a photo, a workspace file), then the agent's own catalog — quick messages, experts, skills.
- * The list of whichever is picked renders under the rows, so the whole sheet is one screen and
- * never a stack of pages: every source here is a list of strings that land in the same place.
+ * Two halves, like the sheet it was modelled on: what goes INTO the draft from outside it — the
+ * camera, the gallery, the system file picker, any file type — then the agent's own catalog:
+ * quick messages, experts, skills. Whichever row is picked renders its list under the rows, so
+ * the whole sheet is one screen rather than a stack of pages.
  *
- * A photo is the odd one out. It cannot be inserted as text, so the tile hands off to the system
- * picker (through [onPickImages], which the screen owns) instead of selecting a list.
+ * The tiles are pickers, not sources: nothing in this sheet renders a photo. A picked image joins
+ * the composer's attachments, a small text file is inlined into the draft, and the rest is
+ * reported — all of that is the screen's, which owns the launchers and the draft (`PickedFile`).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,8 +118,12 @@ fun ComposeInsertSheet(
     viewModel: SessionDetailViewModel,
     onInsert: ((String) -> String) -> Unit,
     onDismiss: () -> Unit,
-    /** The system image picker. Null hides the tile (a preview, or a screen without the launcher). */
+    /** The camera app, through this app's own provider. Null hides the tile. */
+    onTakePhoto: (() -> Unit)? = null,
+    /** The gallery. Null hides the tile. */
     onPickImages: (() -> Unit)? = null,
+    /** The system file picker, any type: what can actually be sent is [PickedFile]'s business. */
+    onPickFile: (() -> Unit)? = null,
 ) {
     val colors = CodegTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -133,8 +135,6 @@ fun ComposeInsertSheet(
     var reloadExperts by remember { mutableStateOf(0) }
     var commands by remember { mutableStateOf<List<AvailableCommandInfo>>(emptyList()) }
     var knownIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var files by remember { mutableStateOf<List<WorkspaceFileEntry>>(emptyList()) }
-    var fileQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(source, reloadExperts) {
         loading = true
@@ -144,19 +144,8 @@ fun ComposeInsertSheet(
                 .onSuccess { experts = it.items; knownIds = it.knownIds; expertsFailed = false }
                 .onFailure { experts = emptyList(); expertsFailed = true }
             InsertSource.SKILLS -> commands = viewModel.loadSlashCommands()
-            // The file list is the query's to drive; see the effect below.
-            InsertSource.FILES, null -> Unit
+            null -> Unit
         }
-        loading = false
-    }
-
-    // Debounced, and cancelled by the next keystroke: every search is a server round trip (the
-    // first one on a cold root builds its index), so one per pause is all a picker needs.
-    LaunchedEffect(source, fileQuery) {
-        if (source != InsertSource.FILES) return@LaunchedEffect
-        loading = true
-        if (fileQuery.isNotEmpty()) delay(FILE_SEARCH_DEBOUNCE_MS)
-        files = viewModel.searchWorkspaceFiles(fileQuery)
         loading = false
     }
 
@@ -165,22 +154,17 @@ fun ComposeInsertSheet(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // Attachments first: they are the two the draft cannot hold as text.
+            // What comes from outside the draft: the three system pickers.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (onPickImages != null) {
-                    InsertTile(
-                        icon = Icons.Rounded.Image,
-                        label = stringResource(R.string.compose_add_photo),
-                        selected = false,
-                        onClick = onPickImages,
-                    )
+                if (onTakePhoto != null) {
+                    InsertTile(Icons.Rounded.PhotoCamera, stringResource(R.string.compose_take_photo), selected = false, onClick = onTakePhoto)
                 }
-                InsertTile(
-                    icon = Icons.Rounded.AttachFile,
-                    label = stringResource(R.string.compose_add_file),
-                    selected = source == InsertSource.FILES,
-                    onClick = { source = InsertSource.FILES; fileQuery = "" },
-                )
+                if (onPickImages != null) {
+                    InsertTile(Icons.Rounded.Image, stringResource(R.string.compose_add_photo), selected = false, onClick = onPickImages)
+                }
+                if (onPickFile != null) {
+                    InsertTile(Icons.Rounded.AttachFile, stringResource(R.string.compose_add_file), selected = false, onClick = onPickFile)
+                }
             }
 
             InsertSourceRow(stringResource(R.string.insert_quick_messages), source == InsertSource.QUICK) { source = InsertSource.QUICK }
@@ -192,15 +176,6 @@ fun ComposeInsertSheet(
                     loading -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = colors.accent)
                     }
-                    source == InsertSource.FILES -> FileList(
-                        files = files,
-                        query = fileQuery,
-                        onQuery = { fileQuery = it },
-                        onPick = { entry ->
-                            onInsert { draft -> viewModel.composer.insertFile(entry, draft).text }
-                            onDismiss()
-                        },
-                    )
                     source == InsertSource.QUICK -> InsertList(quick.isEmpty(), stringResource(R.string.insert_empty_quick)) {
                         items(quick, key = { it.id }) { qm ->
                             InsertRow(qm.title.ifEmpty { qm.content }, qm.content) {
@@ -234,51 +209,6 @@ fun ComposeInsertSheet(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-/** How long the file box waits after the last keystroke before it searches. */
-private const val FILE_SEARCH_DEBOUNCE_MS = 250L
-
-/**
- * A workspace file search: the box, and what it found under it. Picking one inserts the same
- * `@` mention the composer's own panel does — through [SessionDetailViewModel.composer], so the
- * reference is registered and the draft encodes to its Markdown link on the way out.
- */
-@Composable
-private fun FileList(
-    files: List<WorkspaceFileEntry>,
-    query: String,
-    onQuery: (String) -> Unit,
-    onPick: (WorkspaceFileEntry) -> Unit,
-) {
-    val colors = CodegTheme.colors
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.codeSurface)
-                .border(0.5.dp, colors.surfaceStroke, RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-        ) {
-            if (query.isEmpty()) {
-                Text(stringResource(R.string.insert_file_search), fontSize = 14.sp, color = colors.textTertiary)
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQuery,
-                singleLine = true,
-                textStyle = TextStyle(fontSize = 14.sp, color = colors.textPrimary),
-                cursorBrush = SolidColor(colors.accent),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        InsertList(files.isEmpty(), stringResource(R.string.insert_empty_files)) {
-            items(files, key = { it.path }) { entry ->
-                InsertRow(entry.displayName, entry.path, mono = false) { onPick(entry) }
             }
         }
     }

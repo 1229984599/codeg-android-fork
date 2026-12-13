@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -214,8 +215,11 @@ fun ComposeBar(
                     .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
             ) {
                 // The draft, full width, bottom-aligned in a box that never collapses to a
-                // hairline: what the user is writing is the bar's subject.
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                // hairline: what the user is writing is the bar's subject. The field's own
+                // controls sit in a column on the right edge rather than in a row of their own —
+                // two of them stack into about the height of a one-line draft, and they line up
+                // under each other whatever height the draft has.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
                             .weight(1f)
@@ -281,7 +285,7 @@ fun ComposeBar(
                                 },
                         )
                     }
-                    // The glyphs that are about the text itself, at the foot of the text.
+                    // The glyphs that are about the text itself, in one column at its foot.
                     val useSuggestion = suggestion?.takeIf { text.isEmpty() && onSendNote == null && it.isNotBlank() }
                     val fieldActions = buildList {
                         if (useSuggestion != null) add(
@@ -295,8 +299,16 @@ fun ComposeBar(
                             FieldAction(Icons.Rounded.Close, stringResource(R.string.compose_clear)) { onTextChange("") },
                         )
                     }
-                    fieldActions.forEach { action ->
-                        InlineFieldAction(action.icon, action.label, action.onClick)
+                    if (fieldActions.isNotEmpty()) {
+                        Column(
+                            Modifier.padding(start = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            fieldActions.forEach { action ->
+                                InlineFieldAction(action.icon, action.label, action.onClick)
+                            }
+                        }
                     }
                 }
 

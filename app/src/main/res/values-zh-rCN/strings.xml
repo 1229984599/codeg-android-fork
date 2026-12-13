@@ -1144,7 +1144,11 @@
     <!-- ===== Session Detail · Composer ===== -->
     <string name="compose_insert">插入</string>
     <string name="compose_add_photo">照片</string>
+    <string name="compose_take_photo">拍照</string>
     <string name="compose_add_file">文件</string>
+    <string name="compose_camera_unavailable">没有可用的相机应用，未能拍照。</string>
+    <string name="compose_file_unsupported">%1$s 既不是文本也不是图片——提示只能带这两类内容。</string>
+    <string name="compose_file_too_large">%1$s 太大，无法内联，或读取失败。</string>
     <string name="compose_message_placeholder">输入消息</string>
     <string name="compose_use_suggestion">使用建议的消息</string>
     <string name="compose_queue">加入队列</string>
@@ -1697,8 +1701,6 @@
     <string name="insert_empty_experts">没有与该智能体关联的专家。</string>
     <string name="compose_experts_load_failed">无法加载专家</string>
     <string name="insert_empty_commands">暂无可用的斜杠命令。</string>
-    <string name="insert_file_search">搜索工作区文件…</string>
-    <string name="insert_empty_files">没有匹配的文件。</string>
 
     <!-- ===== Session Detail · Composer inline / menu and @ panel ===== -->
     <string name="composer_suggest_loading_commands">正在加载命令…</string>

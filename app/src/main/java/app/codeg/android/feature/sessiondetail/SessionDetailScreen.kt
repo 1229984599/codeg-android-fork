@@ -1,5 +1,6 @@
 package app.codeg.android.feature.sessiondetail
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -350,6 +351,39 @@ fun SessionDetailScreen(
         showInsert = false
     }
 
+    // The camera's target has to outlive the launch (the result arrives after a round trip through
+    // another activity), so it is held here rather than made inside the callback. The contract is
+    // this app's own: it is what grants the camera app write access to the URI ([CapturePhoto]).
+    var pendingCapture by remember { mutableStateOf<Uri?>(null) }
+    val captureContract = remember { CapturePhoto() }
+    val takePhoto = rememberLauncherForActivityResult(captureContract) { saved ->
+        val uri = pendingCapture
+        if (saved && uri != null) viewModel.addAttachments(listOf(uri), context.contentResolver)
+        pendingCapture = null
+        showInsert = false
+    }
+
+    // Any file the system can hand us. What comes back decides where it goes: an image joins the
+    // draft's attachments, a small text file is inlined as a fenced block, and the rest is said
+    // out loud — the prompt protocol carries text and images, and nothing else (see [PickedFile]).
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) when (val picked = ComposerFilePick.read(context.contentResolver, uri)) {
+            is PickedFile.Image -> viewModel.addAttachments(listOf(uri), context.contentResolver)
+            is PickedFile.Text -> draft = ComposerFilePick.inline(draft, picked.name, picked.content)
+            is PickedFile.Unsupported -> viewModel.showNoticeText(
+                context.getString(
+                    when (picked.reason) {
+                        PickedFile.Unsupported.Reason.TOO_LARGE -> R.string.compose_file_too_large
+                        PickedFile.Unsupported.Reason.BINARY -> R.string.compose_file_unsupported
+                    },
+                    picked.name,
+                ),
+                isError = true,
+            )
+        }
+        showInsert = false
+    }
+
     if (showFullComposer) FullScreenComposerDialog(
         text = draft,
         onTextChange = { draft = it },
@@ -365,9 +399,20 @@ fun SessionDetailScreen(
         ComposeInsertSheet(
             viewModel = viewModel,
             onInsert = { transform -> draft = transform(draft) },
-            // The picker is launched from the tile rather than from a menu item: the sheet stays
-            // up under it and closes when the images come back (or with the back gesture).
+            // Each picker is launched from its own tile, and the sheet stays up under it: a tile
+            // that dismisses its own sheet before launching races the activity result.
+            onTakePhoto = {
+                val target = runCatching { ComposerFilePick.captureTarget(context) }.getOrNull()
+                if (target == null) {
+                    viewModel.showNoticeText(context.getString(R.string.compose_camera_unavailable), isError = true)
+                } else {
+                    pendingCapture = target
+                    runCatching { takePhoto.launch(target) }
+                        .onFailure { viewModel.showNoticeText(context.getString(R.string.compose_camera_unavailable), isError = true) }
+                }
+            },
             onPickImages = { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onPickFile = { pickFile.launch(arrayOf("*/*")) },
             onDismiss = { showInsert = false },
         )
     }
@@ -847,17 +892,10 @@ fun SessionDetailScreen(
                                 tint = if (showFind) colors.accent else colors.textPrimary,
                             )
                         }
-                        // The agent avatar is the options button (mode / config / folder / branch),
-                        // with the session's model, effort and mode beside it where there is room.
-                        AgentOptionsButton(
-                            viewModel = viewModel,
-                            agent = ui.agent,
-                            isInFlight = ui.isInFlight,
-                            sheetOpen = showOptions,
-                            conversationId = ui.summary?.id,
-                            showSummary = !compactTopBar,
-                            onClick = { showOptions = true },
-                        )
+                        // The agent avatar is no longer here: the agent, its model and the sheet
+                        // behind them moved to the composer's action row ([ComposerOptionsChip]).
+                        // On a phone this bar showed the avatar alone anyway — the values only fit
+                        // from 600dp up — so the button was a second door to the same sheet.
                         // Message navigation: once there is a message to go to.
                         if (!ui.isNew && (ui.window?.hasOlder == true || ui.turns.any { it.role == TurnRole.USER })) {
                             IconButton(onClick = { viewModel.loadOutline(); showNav = true }) {
@@ -1102,8 +1140,17 @@ fun SessionDetailScreen(
                         viewModel.send(viewModel.composer.encode(draft))
                         draft = ""
                     }) else null,
-                    // The agent and its model, where the draft is written.
-                    leading = { ComposerOptionsChip(viewModel, ui.agent) { showOptions = true } },
+                    // The agent and its model, where the draft is written; the sheet behind it is
+                    // the same one the top bar used to open.
+                    leading = {
+                        ComposerOptionsChip(
+                            viewModel = viewModel,
+                            agent = ui.agent,
+                            isInFlight = ui.isInFlight,
+                            conversationId = ui.summary?.id,
+                            sheetOpen = showOptions,
+                        ) { showOptions = true }
+                    },
                     onExpand = { showFullComposer = true },
                     canSendOverride = ui.attachments.isNotEmpty(),
                     onSendNote = if (ui.supportsNotes && noteChannelLive) {

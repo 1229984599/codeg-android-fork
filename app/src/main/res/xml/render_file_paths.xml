@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the diagram viewer shares (a PNG, SVG or .mmd it has just written): only this folder. -->
+<!-- What this app hands to others by URI: the diagram viewer's exports, and the camera's
+     capture target. Both are under the cache, so nothing here survives a clear-data. -->
 <paths>
     <cache-path name="shared" path="shared/" />
+    <cache-path name="captures" path="captures/" />
 </paths>

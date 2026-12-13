@@ -77,14 +77,31 @@ internal fun SingleBlockView(
     assistantReply: Boolean = false,
 ) {
     val colors = CodegTheme.colors
+    // Pictures a message names: shown by whoever can read them (the transcript's own loader, since
+    // the file is usually on the SERVER). Null here — a preview, a screen that cannot — leaves the
+    // text exactly as it was.
+    val imageRenderer = LocalMarkdownImage.current
     when (block) {
-        is MarkdownBlock.Paragraph -> Text(
-            text = highlightedInline(block.text),
-            fontSize = 14.sp,
-            lineHeight = 21.sp,
-            color = colors.textPrimary,
-            modifier = modifier.fillMaxWidth(),
-        )
+        is MarkdownBlock.Paragraph -> {
+            val images = if (imageRenderer == null) emptyList() else markdownImageSources(block.text)
+            // `![shot](path)` on a line of its own is a picture, not a line of empty text.
+            if (imageRenderer != null && images.isNotEmpty() && isImageOnlyMarkdown(block.text)) {
+                Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    images.forEach { imageRenderer.render(it, Modifier.fillMaxWidth()) }
+                }
+            } else {
+                Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = highlightedInline(block.text),
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
+                        color = colors.textPrimary,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    images.forEach { imageRenderer!!.render(it, Modifier.fillMaxWidth()) }
+                }
+            }
+        }
 
         is MarkdownBlock.Heading -> Text(
             text = highlightedInline(block.text),

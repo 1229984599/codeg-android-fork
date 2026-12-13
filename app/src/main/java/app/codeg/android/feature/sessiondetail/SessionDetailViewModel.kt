@@ -3686,6 +3686,22 @@ class SessionDetailViewModel @Inject constructor(
      *  the composer's inline `/` menu shows ([ComposerSuggestions.loadCommands]). */
     suspend fun loadSlashCommands(): List<AvailableCommandInfo> = composer.loadCommands()
 
+    /** The session's workspace root, for resolving a picture a reply named relatively. */
+    val workspacePath: String? get() = folder?.path?.takeIf { it.isNotEmpty() }
+
+    /**
+     * A picture's bytes as base64, by the path a message named — absolute (anywhere on the server)
+     * or relative to the workspace. Failures are null: a missing or unreadable file is the
+     * transcript's "no picture here", never a crash.
+     */
+    suspend fun readFileBase64(path: String, maxBytes: Long?): String? =
+        client?.let { runCatching { it.readFileBase64(path, maxBytes) }.getOrNull() }?.takeIf { it.isNotEmpty() }
+
+    /** @see readFileBase64 — the workspace-confined read. */
+    suspend fun readWorkspaceFileBase64(rootPath: String, path: String, maxBytes: Long?): String? =
+        client?.let { runCatching { it.readWorkspaceFileBase64(rootPath, path, maxBytes) }.getOrNull() }
+            ?.takeIf { it.isNotEmpty() }
+
     /**
      * The agent's commands, cheapest source first: the live connection this screen holds (works
      * before it is bound to the conversation), the conversation's bound one, and — only when

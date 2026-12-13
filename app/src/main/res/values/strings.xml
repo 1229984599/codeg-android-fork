@@ -292,6 +292,10 @@
     <string name="image_viewer_save">Save to gallery</string>
     <string name="image_viewer_saved">Saved to gallery</string>
     <string name="image_viewer_save_failed">Could not save the image</string>
+    <string name="image_viewer_copy">Copy the image</string>
+    <string name="image_viewer_copied">Image on the clipboard</string>
+    <string name="image_viewer_copy_failed">Could not copy the image</string>
+    <string name="image_viewer_unavailable">Couldn\'t read %1$s from the server.</string>
     <string name="image_viewer_close">Close</string>
     <string name="image_viewer_hint">Double-tap or pinch to zoom</string>
     <string name="settings_text_size">Chat text size</string>

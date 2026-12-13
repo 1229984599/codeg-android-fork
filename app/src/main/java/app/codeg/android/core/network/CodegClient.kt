@@ -134,7 +134,9 @@ import app.codeg.android.core.model.GitStatusEntry
 import app.codeg.android.core.model.PathFileBody
 import app.codeg.android.core.model.OpenWorktreeFolderBody
 import app.codeg.android.core.model.PathBody
+import app.codeg.android.core.model.ReadFileBase64Body
 import app.codeg.android.core.model.ReadFilePreviewBody
+import app.codeg.android.core.model.ReadWorkspaceFileBase64Body
 import app.codeg.android.core.model.ResolveWorktreeFolderBody
 import app.codeg.android.core.model.WorktreeResolution
 import app.codeg.android.core.model.EnabledFlag
@@ -584,6 +586,24 @@ class CodegClient(
     /** Read a file's text (path is relative to [rootPath]). */
     suspend fun readFilePreview(rootPath: String, path: String): FilePreviewContent =
         decode(send("read_file_preview", encode(ReadFilePreviewBody(rootPath, path))), FilePreviewContent.serializer())
+
+    /**
+     * A file's bytes as base64, by an ABSOLUTE path on the SERVER (`read_file_base64`).
+     *
+     * The only way this client can see a picture the agent wrote outside any workspace — a
+     * screenshot or a QR code in `/tmp`, which the desktop reads off its own disk and a phone has
+     * no path to at all.
+     */
+    suspend fun readFileBase64(path: String, maxBytes: Long? = null): String =
+        decode(send("read_file_base64", encode(ReadFileBase64Body(path, maxBytes))), String.serializer())
+
+    /** The same read, confined to a workspace: [path] is relative to [rootPath] and is
+     *  canonicalized server-side, so it can never reach outside it. */
+    suspend fun readWorkspaceFileBase64(rootPath: String, path: String, maxBytes: Long? = null): String =
+        decode(
+            send("read_workspace_file_base64", encode(ReadWorkspaceFileBase64Body(rootPath, path, maxBytes))),
+            String.serializer(),
+        )
 
     /** Working-tree changes. Throws [ApiError.Server] with code `not_a_git_repository` if not a repo. */
     suspend fun gitStatus(path: String, showAllUntracked: Boolean = true): List<GitStatusEntry> =

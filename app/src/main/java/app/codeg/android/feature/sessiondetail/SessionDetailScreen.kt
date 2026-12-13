@@ -105,6 +105,9 @@ import app.codeg.android.feature.sessiondetail.rendering.LocalOpenConversation
 import app.codeg.android.feature.sessiondetail.rendering.DelegationTaskFold
 import app.codeg.android.feature.sessiondetail.rendering.LocalDelegationTasks
 import app.codeg.android.feature.sessiondetail.rendering.RenderPart
+import app.codeg.android.feature.sessiondetail.rendering.LocalServerImages
+import app.codeg.android.feature.sessiondetail.rendering.ServerImage
+import app.codeg.android.feature.sessiondetail.rendering.ServerImageLoader
 import app.codeg.android.core.model.DelegationBinding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -155,6 +158,8 @@ import app.codeg.android.core.common.RelativeTime
 import app.codeg.android.core.datastore.Bookmark
 import app.codeg.android.core.datastore.LocalAppSettings
 import app.codeg.android.core.designsystem.markdown.LocalRichBlockGrew
+import app.codeg.android.core.designsystem.markdown.LocalMarkdownImage
+import app.codeg.android.core.designsystem.markdown.MarkdownImageRenderer
 import app.codeg.android.core.data.BlockingPrompts
 import app.codeg.android.core.designsystem.component.AwaitingColor
 import app.codeg.android.feature.sessions.awaitingLabel
@@ -563,6 +568,19 @@ fun SessionDetailScreen(
     }
     ui.editDraft?.let { draft ->
         EditMessageSheet(draft = draft, onSubmit = viewModel::submitEdit, onDismiss = viewModel::closeEdit)
+    }
+    // Pictures a message names live on the SERVER — the desktop reads them off its own disk, and
+    // this device has no path to them at all. The transcript fetches their bytes instead, and draws
+    // them where the message wrote the destination (`![]()`, or an image block that carries a uri).
+    val serverImages = remember(viewModel) {
+        ServerImageLoader(
+            root = { viewModel.workspacePath },
+            readAbsolute = { path, maxBytes -> viewModel.readFileBase64(path, maxBytes) },
+            readInRoot = { root, path, maxBytes -> viewModel.readWorkspaceFileBase64(root, path, maxBytes) },
+        )
+    }
+    val markdownImages = remember {
+        MarkdownImageRenderer { source, imageModifier -> ServerImage(source, imageModifier) }
     }
     // The "load older" row sits at the head of the list, so every list index the
     // screen computes from a NODE index has to step over it.
@@ -1200,6 +1218,8 @@ fun SessionDetailScreen(
                     LocalMessageActions provides messageActions,
                     androidx.compose.ui.platform.LocalUriHandler provides uriHandler,
                     LocalRichBlockGrew provides richBlockGrew,
+                    LocalServerImages provides serverImages,
+                    LocalMarkdownImage provides markdownImages,
                     // Client-only: tint find-query matches in the transcript it lands on.
                     LocalFindQuery provides findQuery,
                 ) {

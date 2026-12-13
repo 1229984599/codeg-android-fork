@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -115,6 +116,23 @@ fun ImageViewerDialog(bitmap: ImageBitmap, onDismiss: () -> Unit) {
             Row(
                 Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
             ) {
+                IconButton(onClick = {
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { copyImageToClipboard(context, bitmap) }
+                        Toast.makeText(
+                            context,
+                            context.getString(if (ok) R.string.image_viewer_copied else R.string.image_viewer_copy_failed),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }) {
+                    Icon(
+                        Icons.Rounded.ContentCopy,
+                        contentDescription = stringResource(R.string.image_viewer_copy),
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
                 IconButton(onClick = {
                     scope.launch {
                         val ok = withContext(Dispatchers.IO) { saveToGallery(context, bitmap) }

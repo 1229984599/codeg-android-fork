@@ -240,6 +240,13 @@ data class PathBody(val path: String)
 @Serializable
 data class ReadFilePreviewBody(val rootPath: String, val path: String)
 
+/** Byte reads: `maxBytes` omitted means the server's own default (20 MB on the desktop path). */
+@Serializable
+data class ReadFileBase64Body(val path: String, val maxBytes: Long? = null)
+
+@Serializable
+data class ReadWorkspaceFileBase64Body(val rootPath: String, val path: String, val maxBytes: Long? = null)
+
 @Serializable
 data class GitStatusBody(val path: String, val showAllUntracked: Boolean = true)
 

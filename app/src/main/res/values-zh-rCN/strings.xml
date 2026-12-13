@@ -289,6 +289,10 @@
     <string name="image_viewer_save">保存到相册</string>
     <string name="image_viewer_saved">已保存到相册</string>
     <string name="image_viewer_save_failed">保存图片失败</string>
+    <string name="image_viewer_copy">复制图片</string>
+    <string name="image_viewer_copied">图片已复制到剪贴板</string>
+    <string name="image_viewer_copy_failed">复制图片失败</string>
+    <string name="image_viewer_unavailable">无法从服务器读取 %1$s。</string>
     <string name="image_viewer_close">关闭</string>
     <string name="image_viewer_hint">双击或双指缩放</string>
     <string name="settings_text_size">聊天文字大小</string>

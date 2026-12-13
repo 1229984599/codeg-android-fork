@@ -46,7 +46,7 @@ import app.codeg.android.core.designsystem.theme.CodegTheme
 import kotlinx.coroutines.delay
 
 /**
- * The composer given the whole screen: the bar's own field stops at two lines, which makes a
+ * The composer given the whole screen: the bar's own field stops at three lines, which makes a
  * long prompt awkward to review. Edits the same draft (every keystroke goes straight back to
  * the caller), with the send action in the header and a character count at the foot.
  */

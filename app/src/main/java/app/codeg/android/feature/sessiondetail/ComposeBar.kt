@@ -35,8 +35,6 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -84,27 +82,28 @@ import app.codeg.android.core.designsystem.theme.CodegTheme
 
 /**
  * How many lines the bar's field shows before it scrolls. The field sits above the
- * keyboard, so every line it steals is a line of conversation the user loses; two is the
- * most that still feels like a chat box. Anything longer is reviewed in [FullScreenComposerDialog].
+ * keyboard, so every line it steals is a line of conversation the user loses; three is
+ * where a prompt stops being readable at a glance in the bar. Anything longer is reviewed
+ * in [FullScreenComposerDialog].
  */
-private const val COMPOSER_MAX_LINES = 2
+private const val COMPOSER_MAX_LINES = 3
 
 /** Draft length past which the full-screen editor is offered, as a glyph inside the field. */
 private const val EXPAND_HINT_CHARS = 80
 
 /**
- * The prompt composer pinned to the bottom of the session detail screen: a
- * multiline text field flanked by one leading insert ("+") and the send / stop action.
- * The send button morphs between Send and Stop with a Material scale-and-fade transition
- * and an accent↔danger colour tween. The bar-level actions are Material
- * [FilledIconButton] / [FilledTonalIconButton]s, so they carry native ripples and 40dp
- * touch targets.
+ * The prompt composer pinned to the bottom of the session detail screen: a multiline text field
+ * flanked by the insert ("+") and attach buttons and the send / stop action. The send button
+ * morphs between Send and Stop with a Material scale-and-fade transition and an accent↔danger
+ * colour tween. The bar-level actions are Material [FilledIconButton] / [FilledTonalIconButton]s,
+ * so they carry native ripples and 40dp touch targets.
  *
- * Everything else that used to take a slot of its own — attach, clear, expand, fill the
- * suggestion — is folded in: attach rides the leading "+" menu, and the rest are glyphs
- * *inside* the field ([InlineFieldAction]). That is deliberate. Width is the scarce
- * resource at the foot of a phone screen; when the buttons ate it, a short draft wrapped
- * one character per line and buried the text the user was trying to read.
+ * Insert and attach keep a button each: folding attach into the "+" menu saved 48dp and broke the
+ * picker — a photo picker launched from a menu item that is dismissing itself never comes up.
+ * What is folded in is the rest of the cluster: clear, expand and fill-the-suggestion are glyphs
+ * *inside* the field ([InlineFieldAction]), which is where the width went. Width is the scarce
+ * resource at the foot of a phone screen; when every one of these held a 48dp slot, a short draft
+ * wrapped one character per line and buried the text the user was trying to read.
  *
  * While a turn is running the bar has a second job: on sessions that accept mid-turn
  * steering notes ([onSendNote]) the text field stays live and grows a note button beside
@@ -202,52 +201,29 @@ fun ComposeBar(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // One leading slot for both "put something in the draft" actions: with a single
-            // destination the "+" just does it, with two it opens a menu (the anchor is the
-            // button, so the menu opens over the field rather than off the screen edge).
-            if (onPlus != null || onAttach != null) {
-                var leadingMenu by remember { mutableStateOf(false) }
-                Box {
-                    FilledTonalIconButton(
-                        onClick = {
-                            when {
-                                onPlus != null && onAttach != null -> leadingMenu = true
-                                onPlus != null -> onPlus()
-                                else -> onAttach?.invoke()
-                            }
-                        },
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = colors.textPrimary.copy(alpha = 0.06f),
-                            contentColor = colors.textSecondary,
-                        ),
-                    ) {
-                        Icon(
-                            Icons.Rounded.Add,
-                            // One slot, up to two actions: name what the tap will actually do.
-                            contentDescription = when {
-                                onPlus != null && onAttach != null -> stringResource(R.string.compose_more_actions)
-                                onPlus != null -> stringResource(R.string.compose_insert)
-                                else -> stringResource(R.string.compose_attach_image)
-                            },
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    DropdownMenu(expanded = leadingMenu, onDismissRequest = { leadingMenu = false }) {
-                        onPlus?.let { insert ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.compose_insert)) },
-                                leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                                onClick = { leadingMenu = false; insert() },
-                            )
-                        }
-                        onAttach?.let { attach ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.compose_attach_image)) },
-                                leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                                onClick = { leadingMenu = false; attach() },
-                            )
-                        }
-                    }
+            // Insert and attach keep a slot each. Folding them into one "+" menu was cheaper by
+            // 48dp and unusable: the picker is launched from a menu item, and a menu dismissing
+            // itself takes the activity result with it — the photo picker never opened.
+            if (onPlus != null) {
+                FilledTonalIconButton(
+                    onClick = onPlus,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = colors.textPrimary.copy(alpha = 0.06f),
+                        contentColor = colors.textSecondary,
+                    ),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.compose_insert), modifier = Modifier.size(22.dp))
+                }
+            }
+            if (onAttach != null) {
+                FilledTonalIconButton(
+                    onClick = onAttach,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = colors.textPrimary.copy(alpha = 0.06f),
+                        contentColor = colors.textSecondary,
+                    ),
+                ) {
+                    Icon(Icons.Rounded.Image, contentDescription = stringResource(R.string.compose_attach_image), modifier = Modifier.size(20.dp))
                 }
             }
             // The small in-field actions: clear, expand, fill the suggestion. They are drawn

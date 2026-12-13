@@ -211,15 +211,8 @@ private const val FOLLOW_SCROLL_MAX_STEPS = 12
  */
 private val DOCK_STRIP_MAX_HEIGHT = 58.dp
 
-/**
- * Visible advisory strips past which the dock folds itself into [ComposerFoldRow] on its own.
- *
- * Two strips read as part of the composer (a retry line under the field, a chip for what's
- * running). Three stack into a wall that is taller than the field it sits on and pushes the
- * conversation off-screen, so from there the count and the chevron are the better default —
- * the tap that opens them is one, and the choice sticks until the strips change.
- */
-private const val DOCK_STRIPS_FOLD_AT = 3
+/** The running-command line's own budget: two wrapped lines, then it ellipsizes. */
+private const val RUN_STATUS_MAX_LINES = 2
 
 /**
  * The width from which the session's top bar shows everything it has.
@@ -913,10 +906,9 @@ fun SessionDetailScreen(
         },
         bottomBar = {
             // The keyboard takes a third of the screen and a blocking card another; together
-            // they leave the transcript nowhere to go. So while a card asks something, while
-            // the keyboard is up, or as soon as three advisories stack ([DOCK_STRIPS_FOLD_AT]),
-            // the strips fold into one row ([ComposerFoldRow]) and the card's own body folds
-            // while the keyboard is up.
+            // they leave the transcript nowhere to go. So while a card asks something the
+            // advisory strips fold into one row ([ComposerFoldRow]), and the card's own body
+            // folds while the keyboard is up.
             //
             // `isImeVisible` rather than `ime.getBottom() > 0`: the bottom bar sits under an
             // `imePadding()`, and whether the raw inset still reaches this composable depends on
@@ -973,7 +965,12 @@ fun SessionDetailScreen(
                 ui.queue.isNotEmpty(),
                 ui.configStale?.dismissed == false,
             ).count { it }
-            val foldStrips = foldedStrips > 0 && (blocking || keyboardUp || foldedStrips >= DOCK_STRIPS_FOLD_AT)
+            // The strips fold for one reason only: a blocking card is asking something and the
+            // keyboard is up (or about to be), which together leave the transcript nowhere to go.
+            // They never fold on their own — a count and a chevron would hide a retry, a queue or
+            // a note behind a tap, and those are exactly the rows telling the user what the turn
+            // is doing. Visible, just short: each strip caps at [DOCK_STRIP_MAX_HEIGHT].
+            val foldStrips = blocking && foldedStrips > 0
             Column(Modifier.imePadding()) {
                 ui.pendingPermission?.let { p ->
                     PermissionRequestCard(
@@ -1412,6 +1409,14 @@ private fun ComposerStrips(folded: Boolean, content: @Composable ColumnScope.() 
     if (!folded) Column(content = content)
 }
 
+/**
+ * The running-command line: what the turn is doing right now ("Running <tool>…", where the
+ * title of a shell call IS the command line).
+ *
+ * It is a status, not the command's body — the transcript's own tool card is where a command is
+ * read. Uncapped, a long one wrapped as many times as the command had words and the dock grew
+ * upward with it, so it stops at [RUN_STATUS_MAX_LINES] and ellipsizes.
+ */
 @Composable
 private fun SendStatusLine(status: String) {
     val colors = CodegTheme.colors
@@ -1419,6 +1424,8 @@ private fun SendStatusLine(status: String) {
         text = status,
         fontSize = 12.sp,
         color = colors.textTertiary,
+        maxLines = RUN_STATUS_MAX_LINES,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.bgElevated.copy(alpha = 0.92f))

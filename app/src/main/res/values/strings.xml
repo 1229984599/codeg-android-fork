@@ -1152,7 +1152,6 @@
     <!-- ===== Session Detail · Composer ===== -->
     <string name="compose_insert">Insert</string>
     <string name="compose_attach_image">Attach image</string>
-    <string name="compose_more_actions">More compose actions</string>
     <string name="compose_message_placeholder">Message</string>
     <string name="compose_use_suggestion">Use the suggested message</string>
     <string name="compose_queue">Queue message</string>

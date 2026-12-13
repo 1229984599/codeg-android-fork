@@ -10,6 +10,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -33,11 +35,12 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,8 +52,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.key.Key
@@ -78,12 +83,28 @@ import app.codeg.android.R
 import app.codeg.android.core.designsystem.theme.CodegTheme
 
 /**
+ * How many lines the bar's field shows before it scrolls. The field sits above the
+ * keyboard, so every line it steals is a line of conversation the user loses; two is the
+ * most that still feels like a chat box. Anything longer is reviewed in [FullScreenComposerDialog].
+ */
+private const val COMPOSER_MAX_LINES = 2
+
+/** Draft length past which the full-screen editor is offered, as a glyph inside the field. */
+private const val EXPAND_HINT_CHARS = 80
+
+/**
  * The prompt composer pinned to the bottom of the session detail screen: a
- * multiline text field flanked by an insert ("+"), attach, and send / stop
- * action. The send button morphs between Send and Stop with a Material
- * scale-and-fade transition and an accent↔danger colour tween. All actions are
- * Material [FilledIconButton] / [FilledTonalIconButton]s, so they carry native
- * ripples and 40dp touch targets.
+ * multiline text field flanked by one leading insert ("+") and the send / stop action.
+ * The send button morphs between Send and Stop with a Material scale-and-fade transition
+ * and an accent↔danger colour tween. The bar-level actions are Material
+ * [FilledIconButton] / [FilledTonalIconButton]s, so they carry native ripples and 40dp
+ * touch targets.
+ *
+ * Everything else that used to take a slot of its own — attach, clear, expand, fill the
+ * suggestion — is folded in: attach rides the leading "+" menu, and the rest are glyphs
+ * *inside* the field ([InlineFieldAction]). That is deliberate. Width is the scarce
+ * resource at the foot of a phone screen; when the buttons ate it, a short draft wrapped
+ * one character per line and buried the text the user was trying to read.
  *
  * While a turn is running the bar has a second job: on sessions that accept mid-turn
  * steering notes ([onSendNote]) the text field stays live and grows a note button beside
@@ -100,7 +121,7 @@ fun ComposeBar(
     modifier: Modifier = Modifier,
     onPlus: (() -> Unit)? = null,
     onAttach: (() -> Unit)? = null,
-    /** Open the long-draft editor: the field is capped at six lines, so a long prompt needs room. */
+    /** Open the long-draft editor, offered in-field once the draft outgrows [COMPOSER_MAX_LINES]. */
     onExpand: (() -> Unit)? = null,
     canSendOverride: Boolean = false,
     /** Send the draft to the running agent as a steering note. Null when this session
@@ -181,27 +202,70 @@ fun ComposeBar(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (onPlus != null) {
-                FilledTonalIconButton(
-                    onClick = onPlus,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = colors.textPrimary.copy(alpha = 0.06f),
-                        contentColor = colors.textSecondary,
-                    ),
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.compose_insert), modifier = Modifier.size(22.dp))
+            // One leading slot for both "put something in the draft" actions: with a single
+            // destination the "+" just does it, with two it opens a menu (the anchor is the
+            // button, so the menu opens over the field rather than off the screen edge).
+            if (onPlus != null || onAttach != null) {
+                var leadingMenu by remember { mutableStateOf(false) }
+                Box {
+                    FilledTonalIconButton(
+                        onClick = {
+                            when {
+                                onPlus != null && onAttach != null -> leadingMenu = true
+                                onPlus != null -> onPlus()
+                                else -> onAttach?.invoke()
+                            }
+                        },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = colors.textPrimary.copy(alpha = 0.06f),
+                            contentColor = colors.textSecondary,
+                        ),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Add,
+                            // One slot, up to two actions: name what the tap will actually do.
+                            contentDescription = when {
+                                onPlus != null && onAttach != null -> stringResource(R.string.compose_more_actions)
+                                onPlus != null -> stringResource(R.string.compose_insert)
+                                else -> stringResource(R.string.compose_attach_image)
+                            },
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    DropdownMenu(expanded = leadingMenu, onDismissRequest = { leadingMenu = false }) {
+                        onPlus?.let { insert ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.compose_insert)) },
+                                leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                                onClick = { leadingMenu = false; insert() },
+                            )
+                        }
+                        onAttach?.let { attach ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.compose_attach_image)) },
+                                leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                                onClick = { leadingMenu = false; attach() },
+                            )
+                        }
+                    }
                 }
             }
-            if (onAttach != null) {
-                FilledTonalIconButton(
-                    onClick = onAttach,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = colors.textPrimary.copy(alpha = 0.06f),
-                        contentColor = colors.textSecondary,
-                    ),
-                ) {
-                    Icon(Icons.Rounded.Image, contentDescription = stringResource(R.string.compose_attach_image), modifier = Modifier.size(20.dp))
-                }
+            // The small in-field actions: clear, expand, fill the suggestion. They are drawn
+            // inside the field's own padding, so they cost the row a glyph and not a 48dp
+            // touch target — the widths those buttons took are what wrapped a short draft one
+            // character per line and buried it.
+            val useSuggestion = suggestion?.takeIf { text.isEmpty() && onSendNote == null && it.isNotBlank() }
+            val fieldActions = buildList {
+                if (useSuggestion != null) add(
+                    FieldAction(Icons.AutoMirrored.Rounded.KeyboardTab, stringResource(R.string.compose_use_suggestion)) { onTextChange(useSuggestion) },
+                )
+                if (onExpand != null && text.length >= EXPAND_HINT_CHARS) add(
+                    FieldAction(Icons.Rounded.OpenInFull, stringResource(R.string.compose_expand)) { onExpand() },
+                )
+                // Clear the draft in one tap, while there is something to clear and nothing sending.
+                if (text.isNotEmpty() && !isInFlight && onSendNote == null) add(
+                    FieldAction(Icons.Rounded.Close, stringResource(R.string.compose_clear)) { onTextChange("") },
+                )
             }
             Box(
                 Modifier
@@ -214,106 +278,77 @@ fun ComposeBar(
                     .background(colors.codeSurface, RoundedCornerShape(20.dp))
                     .border(0.5.dp, colors.surfaceStroke, RoundedCornerShape(20.dp))
                     // One 24sp line plus this is exactly the buttons' 40dp, so a one-line field
-                    // sits level with them; longer drafts grow upward from the shared baseline.
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    // sits level with them. The end is tighter when glyphs sit there, since
+                    // they bring their own margin.
+                    .padding(start = 14.dp, end = if (fieldActions.isEmpty()) 14.dp else 6.dp, top = 8.dp, bottom = 8.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                val offered = suggestion?.takeIf { text.isEmpty() && onSendNote == null && it.isNotBlank() }
-                if (offered != null) {
-                    Text(
-                        offered,
-                        color = colors.textTertiary,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                } else if (text.isEmpty()) {
-                    Text(
-                        // Mid-turn the field means something different, and the two note
-                        // channels differ in when the agent sees it — say which before the
-                        // user commits to typing, not after.
-                        stringResource(
-                            when {
-                                onSendNote == null -> R.string.compose_message_placeholder
-                                noteLandsInstantly -> R.string.feedback_placeholder_instant
-                                else -> R.string.feedback_placeholder_pending
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // The placeholder shares the field's own slot rather than the whole box, so
+                    // it wraps where the text will and never runs under the glyphs.
+                    Box(Modifier.weight(1f)) {
+                        val offered = suggestion?.takeIf { text.isEmpty() && onSendNote == null && it.isNotBlank() }
+                        if (offered != null) {
+                            Text(
+                                offered,
+                                color = colors.textTertiary,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = COMPOSER_MAX_LINES,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else if (text.isEmpty()) {
+                            Text(
+                                // Mid-turn the field means something different, and the two note
+                                // channels differ in when the agent sees it — say which before the
+                                // user commits to typing, not after.
+                                stringResource(
+                                    when {
+                                        onSendNote == null -> R.string.compose_message_placeholder
+                                        noteLandsInstantly -> R.string.feedback_placeholder_instant
+                                        else -> R.string.feedback_placeholder_pending
+                                    },
+                                ),
+                                color = colors.textTertiary,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = COMPOSER_MAX_LINES,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        BasicTextField(
+                            value = value,
+                            onValueChange = { next ->
+                                field = next
+                                if (next.text != text) onTextChange(next.text)
                             },
-                        ),
-                        color = colors.textTertiary,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = { next ->
-                        field = next
-                        if (next.text != text) onTextChange(next.text)
-                    },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.textPrimary),
-                    cursorBrush = SolidColor(colors.accent),
-                    maxLines = 6,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { focused = it.isFocused }
-                        // A hardware keyboard drives an open menu: arrows move, Enter/Tab pick,
-                        // Escape closes. Soft keyboards send none of these as key events.
-                        .onPreviewKeyEvent { event ->
-                            val s = suggestions
-                            val key = composerKey(event)
-                            if (s == null || panel == null || key == null) return@onPreviewKeyEvent false
-                            when (val outcome = s.handleKey(key, value.text, composing = value.composition != null)) {
-                                ComposerKeyOutcome.Ignored -> false
-                                ComposerKeyOutcome.Handled -> true
-                                is ComposerKeyOutcome.Replace -> {
-                                    applyPick(ComposerPick(outcome.text, outcome.caret))
-                                    true
-                                }
-                            }
-                        },
-                )
-            }
-            // A long draft gets the whole screen: this field stops at six lines.
-            if (onExpand != null && text.length >= 80) {
-                FilledTonalIconButton(
-                    onClick = onExpand,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = colors.textPrimary.copy(alpha = 0.06f),
-                        contentColor = colors.textSecondary,
-                    ),
-                ) {
-                    Icon(
-                        Icons.Rounded.OpenInFull,
-                        contentDescription = stringResource(R.string.compose_expand),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-            // Clear the draft in one tap, while there is something to clear and nothing sending.
-            if (text.isNotEmpty() && !isInFlight && onSendNote == null) {
-                IconButton(onClick = { onTextChange("") }) {
-                    Icon(
-                        Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.compose_clear),
-                        tint = colors.textTertiary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-            // The web fills it in on Tab; a phone has none, so the fill is a button of its own.
-            val fill = suggestion?.takeIf { text.isEmpty() && onSendNote == null && it.isNotBlank() }
-            if (fill != null) {
-                FilledTonalIconButton(
-                    onClick = { onTextChange(fill) },
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = colors.textPrimary.copy(alpha = 0.06f),
-                        contentColor = colors.textSecondary,
-                    ),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardTab,
-                        contentDescription = stringResource(R.string.compose_use_suggestion),
-                        modifier = Modifier.size(20.dp),
-                    )
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.textPrimary),
+                            cursorBrush = SolidColor(colors.accent),
+                            // Two lines and then it scrolls inside the box: the bar's height
+                            // belongs to the conversation, and a long prompt is reviewed in
+                            // the full-screen editor the glyph offers.
+                            maxLines = COMPOSER_MAX_LINES,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { focused = it.isFocused }
+                                // A hardware keyboard drives an open menu: arrows move, Enter/Tab pick,
+                                // Escape closes. Soft keyboards send none of these as key events.
+                                .onPreviewKeyEvent { event ->
+                                    val s = suggestions
+                                    val key = composerKey(event)
+                                    if (s == null || panel == null || key == null) return@onPreviewKeyEvent false
+                                    when (val outcome = s.handleKey(key, value.text, composing = value.composition != null)) {
+                                        ComposerKeyOutcome.Ignored -> false
+                                        ComposerKeyOutcome.Handled -> true
+                                        is ComposerKeyOutcome.Replace -> {
+                                            applyPick(ComposerPick(outcome.text, outcome.caret))
+                                            true
+                                        }
+                                    }
+                                },
+                        )
+                    }
+                    fieldActions.forEach { action ->
+                        InlineFieldAction(action.icon, action.label, action.onClick)
+                    }
                 }
             }
 
@@ -398,6 +433,31 @@ fun ComposeBar(
                 }
             }
         }
+    }
+}
+
+/** One of the composer field's own affordances, drawn inside the field's box. */
+private data class FieldAction(val icon: ImageVector, val label: String, val onClick: () -> Unit)
+
+/**
+ * A glyph inside the text field — clear, expand, fill the suggestion. Sized to the glyph, not
+ * to a 48dp touch target: a phone's composer has no width to spare, and these three used to
+ * hold down full button slots on every keystroke. The 28dp box is the compromise — reachable
+ * with a thumb, invisible in the text's flow.
+ */
+@Composable
+private fun InlineFieldAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val colors = CodegTheme.colors
+    Box(
+        Modifier
+            .padding(start = 2.dp)
+            .size(28.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(17.dp))
     }
 }
 

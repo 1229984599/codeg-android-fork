@@ -204,6 +204,24 @@ private const val FOLLOW_SCROLL_MAX_ROWS = 20
 private const val FOLLOW_SCROLL_MAX_STEPS = 12
 
 /**
+ * How tall a scrollable advisory strip above the composer may get before it scrolls inside
+ * itself: about two of its rows. The dock shares the foot of the screen with the keyboard and
+ * the transcript, and a strip that lists everything in a long turn (notes, queued prompts) is
+ * exactly the one that has to give the room back.
+ */
+private val DOCK_STRIP_MAX_HEIGHT = 58.dp
+
+/**
+ * Visible advisory strips past which the dock folds itself into [ComposerFoldRow] on its own.
+ *
+ * Two strips read as part of the composer (a retry line under the field, a chip for what's
+ * running). Three stack into a wall that is taller than the field it sits on and pushes the
+ * conversation off-screen, so from there the count and the chevron are the better default —
+ * the tap that opens them is one, and the choice sticks until the strips change.
+ */
+private const val DOCK_STRIPS_FOLD_AT = 3
+
+/**
  * The width from which the session's top bar shows everything it has.
  *
  * [SessionTopBar] measures the actions against what is left after the back button, so they can
@@ -895,9 +913,10 @@ fun SessionDetailScreen(
         },
         bottomBar = {
             // The keyboard takes a third of the screen and a blocking card another; together
-            // they leave the transcript nowhere to go. So while a card asks something the
-            // advisory strips fold into one row ([ComposerFoldRow]), and the card's own body
-            // folds while the keyboard is up.
+            // they leave the transcript nowhere to go. So while a card asks something, while
+            // the keyboard is up, or as soon as three advisories stack ([DOCK_STRIPS_FOLD_AT]),
+            // the strips fold into one row ([ComposerFoldRow]) and the card's own body folds
+            // while the keyboard is up.
             //
             // `isImeVisible` rather than `ime.getBottom() > 0`: the bottom bar sits under an
             // `imePadding()`, and whether the raw inset still reaches this composable depends on
@@ -954,7 +973,7 @@ fun SessionDetailScreen(
                 ui.queue.isNotEmpty(),
                 ui.configStale?.dismissed == false,
             ).count { it }
-            val foldStrips = blocking && foldedStrips > 0
+            val foldStrips = foldedStrips > 0 && (blocking || keyboardUp || foldedStrips >= DOCK_STRIPS_FOLD_AT)
             Column(Modifier.imePadding()) {
                 ui.pendingPermission?.let { p ->
                     PermissionRequestCard(
@@ -1419,7 +1438,7 @@ private fun SendStatusLine(status: String) {
 private fun FeedbackNotesStrip(notes: List<FeedbackNote>) {
     val colors = CodegTheme.colors
     val scroll = rememberScrollState()
-    // Past ~four rows the strip is capped and the newest note lands below the fold — where
+    // Past two rows the strip is capped and the newest note lands below the fold — where
     // the user would never see the note they just sent, nor its "received" flip. Follow the
     // tail on every append.
     LaunchedEffect(notes.size) { scroll.animateScrollTo(scroll.maxValue) }
@@ -1428,7 +1447,7 @@ private fun FeedbackNotesStrip(notes: List<FeedbackNote>) {
             .fillMaxWidth()
             .background(colors.bgElevated.copy(alpha = 0.92f))
             // A long turn can collect more notes than the composer should give up room for.
-            .heightIn(max = 104.dp)
+            .heightIn(max = DOCK_STRIP_MAX_HEIGHT)
             .verticalScroll(scroll)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -1517,7 +1536,7 @@ private fun QueueStrip(
         Modifier
             .fillMaxWidth()
             .background(colors.bgElevated.copy(alpha = 0.92f))
-            .heightIn(max = 112.dp)
+            .heightIn(max = DOCK_STRIP_MAX_HEIGHT)
             .verticalScroll(scroll)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -1623,8 +1642,11 @@ private fun NoticeBanner(message: String, isError: Boolean, onDismiss: () -> Uni
 @Composable
 private fun AttachmentStrip(attachments: List<Attachment>, onRemove: (String) -> Unit) {
     val colors = CodegTheme.colors
+    // A thumbnail, not an image viewer: 48dp reads as "this is attached" without the dock
+    // giving up another 24dp of transcript for it.
+    val thumb = 48.dp
     LazyRow(
-        Modifier.fillMaxWidth().background(colors.bgElevated.copy(alpha = 0.92f)).padding(horizontal = 10.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().background(colors.bgElevated.copy(alpha = 0.92f)).padding(horizontal = 10.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(attachments, key = { it.id }) { att ->
@@ -1634,11 +1656,11 @@ private fun AttachmentStrip(attachments: List<Attachment>, onRemove: (String) ->
                     android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
                 }.getOrNull()
             }
-            Box(Modifier.size(60.dp)) {
+            Box(Modifier.size(thumb)) {
                 if (bitmap != null) {
-                    Image(bitmap, contentDescription = stringResource(R.string.sessiondetail_attachment), contentScale = ContentScale.Crop, modifier = Modifier.size(60.dp).clip(RoundedCornerShape(10.dp)))
+                    Image(bitmap, contentDescription = stringResource(R.string.sessiondetail_attachment), contentScale = ContentScale.Crop, modifier = Modifier.size(thumb).clip(RoundedCornerShape(10.dp)))
                 } else {
-                    Box(Modifier.size(60.dp).clip(RoundedCornerShape(10.dp)).background(colors.codeSurface))
+                    Box(Modifier.size(thumb).clip(RoundedCornerShape(10.dp)).background(colors.codeSurface))
                 }
                 // A 24dp badge with a 44dp target: the thumbnail takes no taps of its own, so
                 // the overhang is harmless. No ripple — it would draw at the target's size.

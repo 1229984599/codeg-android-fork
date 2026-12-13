@@ -1144,6 +1144,7 @@
     <!-- ===== Session Detail · Composer ===== -->
     <string name="compose_insert">插入</string>
     <string name="compose_attach_image">添加图片</string>
+    <string name="compose_more_actions">更多插入操作</string>
     <string name="compose_message_placeholder">输入消息</string>
     <string name="compose_use_suggestion">使用建议的消息</string>
     <string name="compose_queue">加入队列</string>

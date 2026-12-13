@@ -15,7 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,19 +76,32 @@ internal fun ComposerOptionsChip(
             summary?.takeIf { it.agent == agent }?.settings(modeTitle).orEmpty(),
         )
     }
-    val label = stringResource(R.string.session_agent_options)
-    val shown = parts.firstOrNull()
-
-    LaunchedEffect(agent, conversationId, isInFlight, sheetOpen) {
+    // The model the agent's next connection will ask for, read from local storage: a session with
+    // no connection yet (a new task, a conversation nobody has sent to) reports no selectors at
+    // all, and waiting for one is the wait this chip was showing. Whatever the live catalog says
+    // wins the moment it lands.
+    var remembered by remember(agent) { mutableStateOf<String?>(null) }
+    // Re-read when the sheet closes too: that is where a model is picked, and the pick is what
+    // gets remembered.
+    LaunchedEffect(agent, sheetOpen) {
         if (sheetOpen) return@LaunchedEffect
-        // Read on the way in even mid-turn. "Connecting…" is exactly the window with no push to
-        // wait for — the connection is still being resolved — so with the read gated on the turn
-        // the chip had nothing but the agent's own name to show until that turn ended. This costs
-        // one snapshot read, the same one the sheet does when it opens.
+        remembered = viewModel.rememberedModel(agent)
+    }
+    val label = stringResource(R.string.session_agent_options)
+    val live = parts.firstOrNull()
+    val shown = live ?: remembered
+
+    // The identity read: a new agent or conversation, or the sheet closing. Deliberately NOT keyed
+    // on the turn — a read keyed on it is cancelled by the next flip of that flag, which is how a
+    // "Connecting…" chip could wait out a whole turn without ever landing a catalog.
+    LaunchedEffect(agent, conversationId, sheetOpen) {
+        if (sheetOpen) return@LaunchedEffect
         viewModel.refreshLiveSelectors()
-        // Mid-turn the values arrive as pushes; a read here would only race them. Once the turn
-        // settles, read again: the agent may have moved its own mode (a plan exit does).
-        if (isInFlight) return@LaunchedEffect
+    }
+    // The settle read: once a turn ends, read again — the agent may have moved its own mode (a
+    // plan exit does), and mid-turn the values arrive as pushes anyway.
+    LaunchedEffect(agent, conversationId, isInFlight, sheetOpen) {
+        if (isInFlight || sheetOpen) return@LaunchedEffect
         delay(SUMMARY_SETTLE_MS)
         viewModel.refreshLiveSelectors()
     }
@@ -103,13 +118,15 @@ internal fun ComposerOptionsChip(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         AgentAvatar(agent, size = 20.dp)
-        // The model leads the settings; until a catalog exists the agent's own name stands in.
+        // The model leads the settings; failing any, the agent's own name stands in. A value that
+        // came from the remembered pick is not the catalog's label, so it is said in the
+        // tertiary tone — "deepseek-v4.1" until the provider's own name for it arrives.
         Text(
             shown ?: agent.displayName,
             fontSize = 13.sp,
             lineHeight = 16.sp,
             fontWeight = FontWeight.Medium,
-            color = if (shown != null) colors.textSecondary else colors.textTertiary,
+            color = if (live != null) colors.textSecondary else colors.textTertiary,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,

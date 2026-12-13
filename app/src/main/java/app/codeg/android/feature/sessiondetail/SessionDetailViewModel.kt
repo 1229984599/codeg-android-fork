@@ -3911,6 +3911,21 @@ class SessionDetailViewModel @Inject constructor(
     /** See [AgentOptionsController.refreshLiveSelectors]. */
     suspend fun refreshLiveSelectors() = options.refreshLiveSelectors()
 
+    /**
+     * The model this agent's next connection will ask for — the pick remembered for [agent],
+     * from local storage, so it costs nothing to read.
+     *
+     * It exists for the window before any catalog: a session with no connection (a new task, a
+     * conversation nobody has sent to yet) is one the server reports no selectors for, and the
+     * composer's chip would sit there naming the agent until the first send. `acp_connect` sends
+     * this same value as its preferred config, so showing it is showing what is actually going to
+     * be used — the live catalog's own label replaces it the moment one arrives.
+     */
+    suspend fun rememberedModel(agent: AgentType): String? =
+        runCatching { selectorPrefs.prefs(agent).configValues?.get(ModelOptionGroups.MODEL_OPTION_ID) }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+
     /** What the options button summarizes. See [OptionsSummary]. */
     internal val optionsSummary: StateFlow<OptionsSummary?> get() = options.summary.state
 
